@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Faculdade Hub — Moodle Mobile Dashboard (ZimaOS)</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <img src="/icon.svg" alt="Faculdade Hub" class="brand-logo" />
+        <div>
+          <div class="brand-title">Faculdade Hub</div>
+          <div class="brand-subtitle">Moodle Mobile API • ZimaOS</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section-label">Painel Acadêmico</div>
+        <button class="nav-item active" data-view="dashboard">
+          <span class="nav-item-left">
+            <span class="nav-icon">📊</span>
+            <span>Visão Geral</span>
+          </span>
+          <span class="nav-badge" id="nav-badge-dashboard">0</span>
+        </button>
+
+        <button class="nav-item" data-view="tasks">
+          <span class="nav-item-left">
+            <span class="nav-icon">📋</span>
+            <span>Todas</span>
+          </span>
+          <span class="nav-badge danger" id="nav-badge-tasks">0</span>
+        </button>
+
+        <button class="nav-item" data-view="aps">
+          <span class="nav-item-left">
+            <span class="nav-icon">📝</span>
+            <span>APs / Questionários</span>
+          </span>
+          <span class="nav-badge warning" id="nav-badge-aps">0</span>
+        </button>
+
+        <button class="nav-item" data-view="assignments">
+          <span class="nav-item-left">
+            <span class="nav-icon">📤</span>
+            <span>Atividades & Trabalhos</span>
+          </span>
+          <span class="nav-badge" id="nav-badge-assignments">0</span>
+        </button>
+
+        <button class="nav-item" data-view="courses">
+          <span class="nav-item-left">
+            <span class="nav-icon">📚</span>
+            <span>Minhas Matérias</span>
+          </span>
+          <span class="nav-badge" id="nav-badge-courses">0</span>
+        </button>
+
+        <button class="nav-item" data-view="calendar">
+          <span class="nav-item-left">
+            <span class="nav-icon">📅</span>
+            <span>Calendário & Prazos</span>
+          </span>
+        </button>
+
+        <button class="nav-item" data-view="notifications">
+          <span class="nav-item-left">
+            <span class="nav-icon">🔔</span>
+            <span>Notificações & Alertas</span>
+          </span>
+          <span class="nav-badge warning" id="nav-badge-notifications">0</span>
+        </button>
+
+        <button class="nav-item" data-view="hidden">
+          <span class="nav-item-left">
+            <span class="nav-icon">🙈</span>
+            <span>Itens Ocultos</span>
+          </span>
+          <span class="nav-badge" id="nav-badge-hidden">0</span>
+        </button>
+
+        <div class="nav-section-label">Integração & Ferramentas</div>
+        <button class="nav-item" data-view="tokens">
+          <span class="nav-item-left">
+            <span class="nav-icon">🔑</span>
+            <span>Menu de Tokens & API</span>
+          </span>
+          <span class="nav-badge" id="nav-badge-tokens">API</span>
+        </button>
+      </nav>
+
+      <!-- Quick Auth Export Widget in Sidebar -->
+      <div class="sidebar-token-card">
+        <div class="sidebar-token-header">
+          <span>🔑 Credenciais API</span>
+          <button class="btn btn-sm" id="btn-sidebar-reveal-token" title="Mostrar/Ocultar Token">👁️</button>
+        </div>
+        <div class="sidebar-token-preview" id="sidebar-token-preview">Não configurado</div>
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-primary btn-sm btn-block" id="btn-sidebar-export-auth" title="Baixar arquivo JSON completo com endpoint, token e autenticação">
+            💾 Salvar Arquivo Auth
+          </button>
+          <button class="btn btn-sm" id="btn-sidebar-open-tokens" title="Gerenciar Tokens & Credenciais">⚙️</button>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="user-pill">
+          <div class="user-avatar" id="sidebar-user-avatar">🎓</div>
+          <div class="user-meta">
+            <div class="user-name" id="sidebar-user-name">Carregando...</div>
+            <div class="user-status">
+              <span class="status-dot" id="sidebar-status-dot"></span>
+              <span id="sidebar-status-text">Conectando...</span>
+            </div>
+          </div>
+        </div>
+        <button class="btn btn-sm" id="btn-theme-toggle" title="Alternar Tema Claro/Escuro">🌓</button>
+      </div>
+    </aside>
+
+    <!-- Main Content Wrapper -->
+    <div class="main-wrapper">
+      <!-- Topbar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="btn-mobile-menu">☰</button>
+          <div class="page-heading">
+            <h1 id="page-title">Visão Geral Acadêmica</h1>
+            <p id="page-subtitle">Acompanhe tudo o que falta entregar, conteúdos das matérias e avisos do Moodle</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="search-box">
+            <span class="search-box-icon">🔍</span>
+            <input type="text" id="global-search" placeholder="Buscar tarefa, matéria, PDF..." />
+          </div>
+
+          <button class="btn" id="btn-top-export-auth" title="Salvar arquivo JSON com endpoint, wstoken e dados de autenticação do Moodle">
+            💾 Salvar Auth JSON
+          </button>
+
+          <button class="btn" id="btn-new-custom-task" title="Adicionar lembrete, prova ou tarefa pessoal">
+            ➕ Nova Tarefa
+          </button>
+
+          <button class="btn btn-primary" id="btn-sync-moodle">
+            🔄 Sincronizar Moodle
+          </button>
+        </div>
+      </header>
+
+      <!-- Dynamic Content Container -->
+      <main class="content-area" id="main-content">
+        <!-- Rendered by app.js -->
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal: Setup / Connect Moodle API Token -->
+  <div class="modal-backdrop" id="modal-setup">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>🔑 Conectar ao Moodle Mobile API</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-setup')">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:16px;">
+          Cole a URL do Moodle da sua faculdade e o seu <strong>Token da API (wstoken)</strong> ou string <code>moodlemobile://token=...</code>. Os dados ficam salvos no volume persistente do seu Docker / ZimaOS.
+        </p>
+
+        <div class="form-group">
+          <label>URL do Moodle da Faculdade</label>
+          <input type="text" id="setup-moodle-url" placeholder="Ex: https://moodle.faculdade.edu.br" />
+        </div>
+
+        <div class="form-group">
+          <label>Token da API (WSToken de 32 caracteres OU link moodlemobile://token=...)</label>
+          <input type="text" id="setup-wstoken" placeholder="Ex: a1b2c3d4e5f60123456789abcdef0123" />
+        </div>
+
+        <div class="form-group">
+          <label>Private Token (Opcional — extraído automaticamente se você colar link moodlemobile://)</label>
+          <input type="text" id="setup-privatetoken" placeholder="Opcional" />
+        </div>
+
+        <div class="form-group">
+          <label>Nome / Identificação deste Token no Cofre</label>
+          <input type="text" id="setup-token-label" placeholder="Ex: Token Principal Faculdade (Moodle Mobile)" />
+        </div>
+
+        <details style="margin-top:12px; background:var(--bg-elevated); padding:12px 14px; border-radius:var(--radius-md); border:1px solid var(--border-subtle);">
+          <summary style="cursor:pointer; font-size:0.83rem; font-weight:600; color:var(--accent-cyan);">
+            💡 Ou gerar Token automaticamente com Usuário e Senha do Moodle
+          </summary>
+          <div style="margin-top:12px; display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label>Usuário / RA / Matrícula</label>
+              <input type="text" id="setup-login-user" placeholder="Seu usuário" />
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label>Senha do Moodle</label>
+              <input type="password" id="setup-login-pass" placeholder="Sua senha" />
+            </div>
+          </div>
+          <button class="btn btn-cyan btn-sm" style="margin-top:10px;" id="btn-generate-token-login">
+            ⚡ Gerar Token via login/token.php
+          </button>
+        </details>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-setup')">Cancelar</button>
+        <button class="btn btn-primary" id="btn-save-setup">💾 Salvar & Sincronizar Agora</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Create Custom Personal Task / Exam -->
+  <div class="modal-backdrop" id="modal-custom-task">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>➕ Adicionar Tarefa, Prova ou Meta de Estudo</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-custom-task')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Título da Atividade / Prova / Entrega</label>
+          <input type="text" id="ct-title" placeholder="Ex: Estudar para Prova P1 de Arquitetura de Containers" />
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label>Matéria Vinculada</label>
+            <select id="ct-course"></select>
+          </div>
+          <div class="form-group">
+            <label>Tipo</label>
+            <select id="ct-type">
+              <option value="Prova / Exame">📝 Prova / Exame</option>
+              <option value="Trabalho / Projeto">💻 Trabalho / Projeto</option>
+              <option value="Resumo / Leitura">📖 Resumo / Leitura</option>
+              <option value="Exercício / Lista">✍️ Exercício / Lista</option>
+              <option value="Meta Pessoal">🎯 Meta Pessoal</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label>Data e Hora Limite (Opcional)</label>
+            <input type="datetime-local" id="ct-due" />
+          </div>
+          <div class="form-group">
+            <label>Prioridade</label>
+            <select id="ct-priority">
+              <option value="urgent">🔴 Urgente / Alta</option>
+              <option value="high" selected>🟠 Importante</option>
+              <option value="medium">🔵 Normal</option>
+              <option value="low">⚪ Baixa</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Anotações / Checklist / Links</label>
+          <textarea id="ct-notes" rows="3" placeholder="Detalhes do que precisa ser feito..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('modal-custom-task')">Cancelar</button>
+        <button class="btn btn-primary" id="btn-save-custom-task">✅ Criar Tarefa</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: File / Content / Forum / Task Inspector -->
+  <div class="modal-backdrop" id="modal-viewer">
+    <div class="modal-box modal-xl">
+      <div class="modal-header">
+        <h3 id="viewer-title">Visualizador de Conteúdo</h3>
+        <div style="display:flex; gap:8px;">
+          <a href="#" target="_blank" rel="noopener" class="btn btn-sm btn-primary" id="viewer-external-btn" style="display:none;">
+            ↗ Abrir / Baixar
+          </a>
+          <button class="btn btn-sm" onclick="closeModal('modal-viewer')">✕</button>
+        </div>
+      </div>
+      <div class="modal-body" id="viewer-body" style="padding:0; display:flex; flex-direction:column;">
+        <!-- Dynamic preview -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Respond / Submit Pending Activity Directly -->
+  <div class="modal-backdrop" id="modal-respond">
+    <div class="modal-box modal-xl" style="height:auto; max-height:92vh;">
+      <div class="modal-header">
+        <h3 id="respond-modal-title">✍️ Responder Atividade</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-respond')">✕</button>
+      </div>
+      <div class="modal-body" id="respond-modal-body">
+        <!-- Rendered dynamically by app.js -->
+      </div>
+      <div class="modal-footer" id="respond-modal-footer">
+        <button class="btn" onclick="closeModal('modal-respond')">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "moodle-faculdade-hub",
+  "version": "1.0.0",
+  "description": "Dashboard Acadêmica Inteligente & Gerenciador de Tarefas e Tokens via Moodle Mobile App API (Docker / ZimaOS)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "author": "Faculdade Hub",
+  "license": "MIT"
+}
