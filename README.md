@@ -41,7 +41,7 @@
       </ul>
     </li>
     <li><a href="#uso">Uso</a></li>
-    <li><a href="#roadmap">Roadmap</a></li>
+    <li><a href="#estrutura-do-projeto">Estrutura do Projeto</a></li>
     <li><a href="#licenca">Licença</a></li>
     <li><a href="#contato">Contato</a></li>
   </ol>
@@ -101,12 +101,16 @@ Para ZimaOS / CasaOS, o repositório já inclui o arquivo `zimaos-compose.yml` p
 
 <p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
 
-## Roadmap
+## Estrutura do Projeto
 
-- [x] Integração completa com `moodle_mobile_app` sem dependências npm
-- [x] Filtros por urgência, Modo Foco e visualizador de PDF integrado
-- [x] Manifesto pronto para Docker e ZimaOS (`zimaos-compose.yml`)
-- [ ] Adicionar captura de tela do painel ao repositório
+```text
+├── public/              # Frontend estático (HTML, CSS, JS e icon.svg)
+├── server.js            # Servidor HTTP em Node.js puro e cliente Moodle Mobile API
+├── Dockerfile           # Imagem baseada em node:22-alpine
+├── docker-compose.yml   # Configuração padrão na porta 3080
+├── zimaos-compose.yml   # Manifesto pronto para ZimaOS / CasaOS
+└── .env.example         # Exemplo de variáveis MOODLE_URL e tokens
+```
 
 <p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
 
