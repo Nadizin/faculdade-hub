@@ -1,44 +1,139 @@
-# 🎓 Faculdade Hub — Moodle Mobile API Dashboard (Docker / ZimaOS)
+<a id="readme-top"></a>
 
-Dashboard acadêmica minimalista em tema **AMOLED Matrix Monochrome / Cyber Gray**, construída em Node.js puro (**zero dependências externas**) usando a API oficial do **Moodle Mobile App (`moodle_mobile_app`)**.
+[![Stargazers][stars-shield]][stars-url]
+[![Issues][issues-shield]][issues-url]
+[![License][license-shield]][license-url]
 
----
+<br />
+<div align="center">
+  <a href="https://github.com/Nadizin/faculdade-hub">
+    <img src="public/icon.svg" alt="Logo Faculdade Hub" width="80" height="80">
+  </a>
 
-## ✨ Recursos
+  <h3 align="center">Faculdade Hub</h3>
 
-- **🔑 Configuração Instantânea na Tela Inicial**: Ao abrir o aplicativo pela primeira vez, basta colar a URL do Moodle da sua instituição e o seu `wstoken` (ou link `moodlemobile://token=...`) — o app salva automaticamente suas credenciais localmente no volume `/app/data`.
-- **📊 Visão Geral & Radar de Prioridades**: Resumo em tempo real das tarefas pendentes, atrasadas/urgentes, matérias ativas e notificações.
-- **📝 Abas Separadas por Tipo**:
-  - **📋 Todas** (visão geral)
-  - **📝 APs / Questionários**
-  - **📤 Atividades & Trabalhos**
-  - Sub-abas internas: `A Fazer`, `Atrasadas`, `Urgentes <48h`, `Esta Semana`, `Sem Prazo Fixo`, `Concluídas`, `💀 It's Over` (prazos encerrados onde o Moodle bloqueou envio) e `Todas Faltando`.
-- **🙈 Sistema Simples de Ocultar / Desocultar**: Oculte atividades ou matérias com 1 clique e restaure quando quiser pelo menu **🙈 Itens Ocultos**.
-- **📚 Modo Foco nas Matérias**: Filtra automaticamente rótulos e conteúdos secundários dentro de cada disciplina, mostrando somente pendências, provas, PDFs/materiais essenciais e fóruns — com visualizador integrado de PDFs e boletim de notas.
-- **📅 Calendário com Codificação de Cores**:
-  - **🟢 Verde**: Datas de início / abertura
-  - **🔴 Vermelho**: Prazos que ainda vão acabar
-  - **⚫ Preto**: Datas que já passaram (mostrando início original, término e tempo decorrido)
-- **💾 Exportação de Arquivo Auth (`.json` / `.env`)**: Exporte um arquivo completo contendo URL, endpoints REST/Upload, token e User ID para usar em outras automações ou scripts.
+  <p align="center">
+    Dashboard acadêmica em tema AMOLED conectada à API oficial do Moodle Mobile, pronta para Docker e ZimaOS.
+    <br />
+    <a href="https://github.com/Nadizin/faculdade-hub"><strong>Explorar repositório »</strong></a>
+    <br />
+    <br />
+    <a href="https://github.com/Nadizin/faculdade-hub/issues/new?labels=bug">Reportar Bug</a>
+    &middot;
+    <a href="https://github.com/Nadizin/faculdade-hub/issues/new?labels=enhancement">Sugerir Melhoria</a>
+  </p>
+</div>
 
----
+<details>
+  <summary>Índice</summary>
+  <ol>
+    <li>
+      <a href="#sobre-o-projeto">Sobre o Projeto</a>
+      <ul>
+        <li><a href="#feito-com">Feito Com</a></li>
+      </ul>
+    </li>
+    <li>
+      <a href="#comecando">Começando</a>
+      <ul>
+        <li><a href="#pre-requisitos">Pré-requisitos</a></li>
+        <li><a href="#instalacao">Instalação</a></li>
+      </ul>
+    </li>
+    <li><a href="#uso">Uso</a></li>
+    <li><a href="#roadmap">Roadmap</a></li>
+    <li><a href="#licenca">Licença</a></li>
+    <li><a href="#contato">Contato</a></li>
+  </ol>
+</details>
 
-## 🚀 Como Rodar
+## Sobre o Projeto
 
-### Opção 1: Docker Compose Padrão
+O **Faculdade Hub** é uma dashboard acadêmica minimalista feita em Node.js puro (sem dependências externas), usando a API oficial do **Moodle Mobile App (`moodle_mobile_app`)** para reunir prazos, matérias, notas e materiais em uma interface **AMOLED Matrix Monochrome**.
+
+Principais funções:
+- **Configuração na tela inicial**: cole a URL do Moodle da instituição e seu `wstoken` (ou link `moodlemobile://token=...`) para salvar tudo localmente em `/app/data`.
+- **Radar de prioridades e abas por tipo**: separa automaticamente `Todas`, `APs / Questionários` e `Atividades & Trabalhos`, com filtros para `A Fazer`, `Atrasadas`, `Urgentes <48h`, `Esta Semana`, `Sem Prazo Fixo`, `Concluídas`, `It's Over` (prazos encerrados) e `Todas Faltando`.
+- **Modo Foco nas matérias**: esconde rótulos secundários dentro das disciplinas e destaca pendências, provas, PDFs (com visualizador integrado), fóruns e boletim de notas.
+- **Calendário por cores**: marca datas de início em verde, prazos abertos em vermelho e datas encerradas em preto.
+- **Ocultar itens e exportar Auth**: permite ocultar atividades ou matérias com 1 clique e exportar arquivos `.json` ou `.env`.
+
+<p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
+
+### Feito Com
+
+* [![Node.js][node-shield]][node-url]
+* [![JavaScript][js-shield]][js-url]
+* [![Docker][docker-shield]][docker-url]
+
+<p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
+
+## Começando
+
+### Pré-requisitos
+
+- Docker e Docker Compose (ou Node.js 18+ para rodar localmente).
+
+### Instalação
+
+1. Clone o repositório:
+   ```bash
+   git clone https://github.com/Nadizin/faculdade-hub.git
+   cd faculdade-hub
+   ```
+2. Suba com Docker Compose:
+   ```bash
+   docker compose up -d --build
+   ```
+
+Ou rodando direto com Node.js:
 ```bash
-docker compose up -d --build
+npm start
 ```
-Acesse em `http://localhost:3080`.
 
-### Opção 2: ZimaOS / CasaOS (Sem precisar de build)
-1. Copie os arquivos do repositório (`server.js`, `package.json`, `public/`) para `/DATA/AppData/faculdade-hub`.
-2. Na dashboard do ZimaOS, clique em **`+`** → **Install a customized app** → **Import**.
-3. Importe o arquivo `zimaos-compose.yml` e confirme.
-4. Acesse em `http://<IP-DO-SEU-ZIMAOS>:8780` e cole a URL do Moodle e seu Token na tela inicial.
+<p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
 
-### Opção 3: Localmente com Node.js (v18+)
-```bash
-node server.js
-```
-Acesse em `http://localhost:3080`.
+## Uso
+
+Abra `http://localhost:3080` no navegador. Na primeira execução, informe a URL do Moodle e o seu `wstoken` na tela inicial (ou configure via variáveis `MOODLE_URL`, `MOODLE_TOKEN` e `MOODLE_PRIVATE_TOKEN` no `.env`).
+
+Para ZimaOS / CasaOS, o repositório já inclui o arquivo `zimaos-compose.yml` pronto para importação.
+
+<p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
+
+## Roadmap
+
+- [x] Integração completa com `moodle_mobile_app` sem dependências npm
+- [x] Filtros por urgência, Modo Foco e visualizador de PDF integrado
+- [x] Manifesto pronto para Docker e ZimaOS (`zimaos-compose.yml`)
+- [ ] Adicionar captura de tela do painel ao repositório
+
+<p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
+
+## Licença
+
+Distribuído sob a licença **MIT** (conforme especificado em `package.json`).
+
+<p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
+
+## Contato
+
+Daniel (Nadizin) - [GitHub](https://github.com/Nadizin)
+
+Link do Projeto: [https://github.com/Nadizin/faculdade-hub](https://github.com/Nadizin/faculdade-hub)
+
+<p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
+
+<!-- MARKDOWN LINKS & IMAGES -->
+[stars-shield]: https://img.shields.io/github/stars/Nadizin/faculdade-hub.svg?style=for-the-badge
+[stars-url]: https://github.com/Nadizin/faculdade-hub/stargazers
+[issues-shield]: https://img.shields.io/github/issues/Nadizin/faculdade-hub.svg?style=for-the-badge
+[issues-url]: https://github.com/Nadizin/faculdade-hub/issues
+[license-shield]: https://img.shields.io/badge/License-MIT-green.svg?style=for-the-badge
+[license-url]: ./package.json
+[node-shield]: https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white
+[node-url]: https://nodejs.org/
+[js-shield]: https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black
+[js-url]: https://developer.mozilla.org/docs/Web/JavaScript
+[docker-shield]: https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white
+[docker-url]: https://www.docker.com/
