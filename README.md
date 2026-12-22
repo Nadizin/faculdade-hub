@@ -49,6 +49,8 @@
 
 ## Sobre o Projeto
 
+[![Faculdade Hub Screenshot][product-screenshot]](https://github.com/Nadizin/faculdade-hub)
+
 O **Faculdade Hub** é uma dashboard acadêmica minimalista feita em Node.js puro (sem dependências externas), usando a API oficial do **Moodle Mobile App (`moodle_mobile_app`)** para reunir prazos, matérias, notas e materiais em uma interface **AMOLED Matrix Monochrome**.
 
 Principais funções:
@@ -104,7 +106,7 @@ Para ZimaOS / CasaOS, o repositório já inclui o arquivo `zimaos-compose.yml` p
 ## Estrutura do Projeto
 
 ```text
-├── public/              # Frontend estático (HTML, CSS, JS e icon.svg)
+├── public/              # Frontend estático (HTML, CSS, JS, icon.svg e screenshot.png)
 ├── server.js            # Servidor HTTP em Node.js puro e cliente Moodle Mobile API
 ├── Dockerfile           # Imagem baseada em node:22-alpine
 ├── docker-compose.yml   # Configuração padrão na porta 3080
@@ -141,3 +143,4 @@ Link do Projeto: [https://github.com/Nadizin/faculdade-hub](https://github.com/N
 [js-url]: https://developer.mozilla.org/docs/Web/JavaScript
 [docker-shield]: https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white
 [docker-url]: https://www.docker.com/
+[product-screenshot]: public/screenshot.png
