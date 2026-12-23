@@ -1,30 +1,92 @@
 /* =========================================================================
-   Faculdade Hub — Moodle Mobile API Dashboard & Token Manager
+   Faculdade Hub — Moodle Mobile API Dashboard & Boletim
    ========================================================================= */
 
 const state = {
-  currentView: 'dashboard', // dashboard | tasks | courses | course-detail | calendar | notifications | tokens
+  currentView: 'dashboard', // dashboard | tasks | aps | assignments | its-over | courses | course-detail | boletim | calendar | notifications | hidden | tokens
   dashboard: null,
   tokenData: null,
   selectedCourseId: null,
   courseDetailCache: {},
   courseActiveTab: 'contents', // contents | tasks | grades
-  courseFocusOnly: true, // show only important items inside each course by default
+  courseFocusOnly: true,
   revealTokens: false,
-  respondState: null, // active assignment/quiz response state
+  respondState: null,
   searchQuery: '',
+  boletimFilter: 'all', // all | graded | pending
   taskFilters: {
-    bucket: 'todo', // todo | aps | assignments | overdue | urgent | week | nodate | completed | its_over | pending
+    bucket: 'todo',
     courseId: 'all',
     type: 'all',
-    layout: 'list' // list | kanban
+    layout: 'list'
   },
-  courseFilter: 'active', // active | favorites | hidden | all
-  notifFilter: 'all', // all | unread | smart_alert | moodle
+  courseFilter: 'active',
+  notifFilter: 'all',
   calendarDate: new Date(),
   selectedCalendarDay: null,
-  activeSnippetTab: 'url' // url | curl | python | js | powershell
+  activeSnippetTab: 'url'
 };
+
+/* ------------------------- SVG Icon Helper ------------------------- */
+
+const SVG_PATHS = {
+  assign: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+  quiz: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6"/><path d="M9 11h6"/>',
+  resource: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
+  folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+  page: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  forum: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  url: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+  custom: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/>',
+  key: '<path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>',
+  check: '<polyline points="20 6 9 17 4 12"/>',
+  star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  file: '<path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+  chart: '<path d="M3 3v18h18"/><path d="M7 16v-5"/><path d="M12 16V8"/><path d="M17 16v-3"/>',
+  eyeOff: '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>',
+  eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+  external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
+  trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+  alert: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>'
+};
+
+function svgIcon(name, size = 14) {
+  const path = SVG_PATHS[name] || SVG_PATHS.page;
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;">${path}</svg>`;
+}
+
+function getModIcon(modname) {
+  const map = {
+    assign: 'assign',
+    quiz: 'quiz',
+    resource: 'resource',
+    folder: 'folder',
+    page: 'page',
+    forum: 'forum',
+    url: 'url',
+    book: 'book',
+    custom: 'custom'
+  };
+  return svgIcon(map[modname] || 'page', 13);
+}
+
+function getModTypeLabel(modname, itemtype) {
+  if (itemtype === 'manual') return 'Manual';
+  const labels = {
+    assign: 'Tarefa',
+    quiz: 'Questionário',
+    forum: 'Fórum',
+    workshop: 'Laboratório',
+    lesson: 'Lição',
+    h5pactivity: 'H5P',
+    scorm: 'SCORM',
+    attendance: 'Presença'
+  };
+  return labels[modname] || 'Avaliação';
+}
 
 /* ------------------------- Utility Helpers ------------------------- */
 
@@ -38,29 +100,34 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-function showToast(message, icon = '✅') {
+function formatPtBrNumber(num) {
+  if (num === null || num === undefined || Number.isNaN(Number(num))) return '-';
+  return Number(num).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function showToast(message) {
   const container = document.getElementById('toast-container');
   if (!container) return;
   const el = document.createElement('div');
   el.className = 'toast';
-  el.innerHTML = `<span>${icon}</span><span>${escapeHtml(message)}</span>`;
+  el.textContent = String(message || '');
   container.appendChild(el);
   setTimeout(() => {
     el.style.opacity = '0';
-    el.style.transform = 'translateY(10px)';
-    el.style.transition = 'all 0.2s ease';
-    setTimeout(() => el.remove(), 220);
+    el.style.transform = 'translateY(8px)';
+    el.style.transition = 'opacity 0.18s ease, transform 0.18s ease';
+    setTimeout(() => el.remove(), 200);
   }, 3200);
 }
 
 async function copyToClipboard(text, label = 'Texto') {
   if (!text) {
-    showToast(`Nenhum ${label} configurado para copiar.`, '⚠️');
+    showToast(`Nenhum ${label} configurado para copiar.`);
     return;
   }
   try {
     await navigator.clipboard.writeText(text);
-    showToast(`${label} copiado para a área de transferência!`, '📋');
+    showToast(`${label} copiado.`);
   } catch {
     const ta = document.createElement('textarea');
     ta.value = text;
@@ -68,7 +135,7 @@ async function copyToClipboard(text, label = 'Texto') {
     ta.select();
     document.execCommand('copy');
     ta.remove();
-    showToast(`${label} copiado para a área de transferência!`, '📋');
+    showToast(`${label} copiado.`);
   }
 }
 
@@ -76,11 +143,11 @@ function maskToken(token) {
   if (!token) return 'Não configurado';
   if (state.revealTokens) return token;
   if (token.length <= 10) return '••••••••';
-  return `${token.slice(0, 6)}••••••••••••••••${token.slice(-4)}`;
+  return `${token.slice(0, 6)}••••••••••••${token.slice(-4)}`;
 }
 
 function formatDateTime(unixSec) {
-  if (!unixSec || Number(unixSec) <= 0) return 'Sem prazo definido';
+  if (!unixSec || Number(unixSec) <= 0) return 'Sem prazo';
   const d = new Date(Number(unixSec) * 1000);
   return d.toLocaleDateString('pt-BR', {
     day: '2-digit',
@@ -92,7 +159,7 @@ function formatDateTime(unixSec) {
 }
 
 function formatRelativeTime(unixSec) {
-  if (!unixSec || Number(unixSec) <= 0) return 'Sem prazo fixo';
+  if (!unixSec || Number(unixSec) <= 0) return 'Sem prazo';
   const nowSec = Math.floor(Date.now() / 1000);
   const diff = Number(unixSec) - nowSec;
   const abs = Math.abs(diff);
@@ -102,14 +169,13 @@ function formatRelativeTime(unixSec) {
   const mins = Math.max(1, Math.floor((abs % 3600) / 60));
 
   if (diff < 0) {
-    if (days >= 1) return `Atrasada há ${days}d ${hours % 24}h`;
-    if (hours >= 1) return `Atrasada há ${hours}h ${mins}min`;
-    return `Atrasada há ${mins} min`;
-  } else {
-    if (days >= 1) return `Faltam ${days}d ${hours % 24}h`;
-    if (hours >= 1) return `Faltam ${hours}h ${mins}min`;
-    return `Faltam ${mins} min!`;
+    if (days >= 1) return `atrasada há ${days}d ${hours % 24}h`;
+    if (hours >= 1) return `atrasada há ${hours}h ${mins}min`;
+    return `atrasada há ${mins} min`;
   }
+  if (days >= 1) return `faltam ${days}d ${hours % 24}h`;
+  if (hours >= 1) return `faltam ${hours}h ${mins}min`;
+  return `faltam ${mins} min`;
 }
 
 function formatFileSize(bytes) {
@@ -118,28 +184,6 @@ function formatFileSize(bytes) {
   if (b < 1024) return `${b} B`;
   if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
   return `${(b / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function getModIcon(modname) {
-  const icons = {
-    assign: '📤',
-    quiz: '📝',
-    resource: '📄',
-    folder: '📁',
-    page: '📃',
-    forum: '💬',
-    url: '🔗',
-    book: '📘',
-    lesson: '🎓',
-    workshop: '🛠️',
-    feedback: '📊',
-    choice: '🗳️',
-    h5pactivity: '🎮',
-    scorm: '📦',
-    attendance: '🙋',
-    custom: '🎯'
-  };
-  return icons[modname] || '📌';
 }
 
 function openModal(id) {
@@ -154,6 +198,95 @@ function closeModal(id) {
 
 window.openModal = openModal;
 window.closeModal = closeModal;
+
+/**
+ * Resolve gradeSummary for a course from detail response, course object, or flat grades fallback
+ */
+function resolveGradeSummary(rawGrades, gradeSummary, course) {
+  if (gradeSummary && Array.isArray(gradeSummary.groups) && gradeSummary.finalGrade) {
+    return gradeSummary;
+  }
+  if (course?.gradeSummary && Array.isArray(course.gradeSummary.groups) && course.gradeSummary.finalGrade) {
+    return course.gradeSummary;
+  }
+
+  const list = Array.isArray(rawGrades) ? rawGrades : [];
+  if (list.length === 0) {
+    return {
+      groups: [],
+      items: [],
+      categoryTotals: [],
+      finalGrade: {
+        label: 'Nota Final',
+        moodleRaw: null,
+        moodleFormatted: course?.currentGrade || '-',
+        hasOfficialFinal: Boolean(course?.currentGrade && course.currentGrade !== '-'),
+        grademin: null,
+        grademax: null,
+        percentageformatted: course?.currentPercentage || '-',
+        accumulatedSum: null,
+        gradedCount: 0,
+        totalItemsCount: 0
+      }
+    };
+  }
+
+  const courseItem = list.find(i => i.itemtype === 'course') || null;
+  const individual = list.filter(i => i.itemtype === 'mod' || i.itemtype === 'manual' || !i.itemtype);
+  const categoryMap = new Map();
+  for (const gi of list) {
+    if (gi.itemtype === 'category' && gi.cmid === undefined) {
+      categoryMap.set(Number(gi.categoryid || gi.id), gi);
+    }
+  }
+
+  let sum = null;
+  let gradedCount = 0;
+  const normalized = individual.map(gi => {
+    const gf = String(gi.gradeformatted || '-').trim() || '-';
+    const raw = typeof gi.graderaw === 'number' && !Number.isNaN(gi.graderaw) ? gi.graderaw : null;
+    const hasGrade = raw !== null || gf !== '-';
+    if (hasGrade) gradedCount += 1;
+    if (raw !== null) sum = Math.round(((sum || 0) + raw) * 100) / 100;
+    return {
+      ...gi,
+      gradeformatted: gf,
+      graderaw: raw,
+      hasGrade
+    };
+  });
+
+  const moodleFmt = courseItem ? String(courseItem.gradeformatted || '-').trim() || '-' : course?.currentGrade || '-';
+  return {
+    groups: normalized.length > 0 ? [{ key: 'all', categoryId: null, groupName: 'Avaliações', items: normalized, subtotal: null, gradedCount, totalCount: normalized.length, sumGraded: sum }] : [],
+    items: normalized,
+    categoryTotals: [...categoryMap.values()],
+    finalGrade: {
+      label: courseItem?.itemname || 'Nota Final',
+      moodleRaw: courseItem && typeof courseItem.graderaw === 'number' ? courseItem.graderaw : null,
+      moodleFormatted: moodleFmt,
+      hasOfficialFinal: moodleFmt !== '-' && moodleFmt !== '',
+      grademin: courseItem?.grademin ?? null,
+      grademax: courseItem?.grademax ?? null,
+      percentageformatted: courseItem?.percentageformatted || '-',
+      accumulatedSum: gradedCount > 0 ? sum : null,
+      gradedCount,
+      totalItemsCount: normalized.length
+    }
+  };
+}
+
+function getCourseGradeDisplay(course) {
+  const gs = resolveGradeSummary(null, course?.gradeSummary, course);
+  const fg = gs.finalGrade;
+  if (fg.hasOfficialFinal) {
+    return { text: fg.moodleFormatted, isOfficial: true, isPartial: false, hasAny: true, fg, gs };
+  }
+  if (fg.accumulatedSum !== null && fg.gradedCount > 0) {
+    return { text: `${formatPtBrNumber(fg.accumulatedSum)} pts`, isOfficial: false, isPartial: true, hasAny: true, fg, gs };
+  }
+  return { text: '—', isOfficial: false, isPartial: false, hasAny: false, fg, gs };
+}
 
 /* ------------------------- API Fetching ------------------------- */
 
@@ -180,12 +313,12 @@ async function loadInitialData(forceRefresh = false) {
     updateShellUI();
     renderCurrentView();
     if (dash.syncWarning) {
-      showToast(`Aviso na sincronização: ${dash.syncWarning}`, '⚠️');
+      showToast(`Aviso na sincronização: ${dash.syncWarning}`);
     } else if (dash.syncError) {
-      showToast(`Erro ao conectar no Moodle: ${dash.syncError}`, '🚨');
+      showToast(`Erro ao conectar no Moodle: ${dash.syncError}`);
     }
   } catch (err) {
-    showToast(`Falha ao carregar dados: ${err.message}`, '🚨');
+    showToast(`Falha ao carregar dados: ${err.message}`);
   }
 }
 
@@ -196,7 +329,8 @@ function updateShellUI() {
   const tok = state.tokenData;
   if (!dash) return;
 
-  // Badges
+  const activeCourses = (dash.courses || []).filter(c => !c.hidden);
+
   document.getElementById('nav-badge-dashboard').textContent = dash.stats.pendingCount;
   document.getElementById('nav-badge-tasks').textContent = dash.stats.pendingCount;
   const apsPending = (dash.tasks || []).filter(t => !t.hidden && !t.completed && t.urgency !== 'its_over' && t.type === 'quiz').length;
@@ -211,7 +345,12 @@ function updateShellUI() {
   document.getElementById('nav-badge-courses').textContent = dash.stats.totalCourses;
   document.getElementById('nav-badge-notifications').textContent = dash.stats.unreadNotificationsCount;
 
-  // Sidebar User info
+  const boletimBadge = document.getElementById('nav-badge-boletim');
+  if (boletimBadge) {
+    const gradedCourses = activeCourses.filter(c => getCourseGradeDisplay(c).hasAny).length;
+    boletimBadge.textContent = gradedCourses;
+  }
+
   const siteInfo = dash.siteInfo || {};
   const initials = (siteInfo.fullname || 'Estudante')
     .split(' ')
@@ -220,30 +359,27 @@ function updateShellUI() {
     .map(n => n[0].toUpperCase())
     .join('');
 
-  document.getElementById('sidebar-user-avatar').textContent = initials || '🎓';
+  document.getElementById('sidebar-user-avatar').textContent = initials || 'FH';
   document.getElementById('sidebar-user-name').textContent = siteInfo.fullname || 'Estudante';
 
   const dot = document.getElementById('sidebar-status-dot');
   const statusText = document.getElementById('sidebar-status-text');
   if (dash.isDemo) {
-    dot.className = 'status-dot demo';
-    statusText.textContent = 'Modo Demonstração';
+    dot.className = 'status-indicator demo';
+    statusText.textContent = 'Modo demo';
   } else {
-    dot.className = 'status-dot';
-    statusText.textContent = 'Moodle Conectado';
+    dot.className = 'status-indicator';
+    statusText.textContent = 'Conectado';
   }
 
-  // Sidebar Quick Token Widget
   const activeToken = tok?.config?.wstoken || '';
   const tokenPreviewEl = document.getElementById('sidebar-token-preview');
-  tokenPreviewEl.textContent = activeToken ? maskToken(activeToken) : 'Clique em ⚙️ para colar seu token';
+  tokenPreviewEl.textContent = activeToken ? maskToken(activeToken) : 'Configure seu token';
 
-  // Populate custom task modal course dropdown
   const ctCourse = document.getElementById('ct-course');
   if (ctCourse) {
-    const activeCourses = (dash.courses || []).filter(c => !c.hidden);
     ctCourse.innerHTML =
-      `<option value="0">📌 Geral / Pessoal</option>` +
+      `<option value="0">Geral / Pessoal</option>` +
       activeCourses.map(c => `<option value="${c.id}">${escapeHtml(c.alias || c.fullname)}</option>`).join('');
   }
 }
@@ -257,21 +393,21 @@ function switchView(viewName, courseId = null) {
     btn.classList.toggle('active', v === viewName || (viewName === 'course-detail' && v === 'courses'));
   });
 
-  // Close mobile sidebar if open
   document.getElementById('sidebar')?.classList.remove('open');
 
   const headings = {
-    dashboard: ['Visão Geral Acadêmica', 'Tudo o que você precisa saber sobre suas matérias, entregas e alertas'],
-    tasks: ['Todas as Atividades (Geral)', 'Visão unificada de todas as tarefas, APs, trabalhos e metas da faculdade'],
-    aps: ['APs / Questionários', 'Resolva e acompanhe todas as suas APs, provas e questionários por status e prazo'],
-    assignments: ['Atividades & Trabalhos', 'Gerencie todas as entregas, arquivos, trabalhos e projetos das matérias'],
-    'its-over': ["💀 It's Over — Prazos Encerrados", 'Atividades com prazo passado onde o Moodle não aceita mais envio ou tentativa'],
-    courses: ['Minhas Matérias & Conteúdos', 'Acesse apostilas, PDFs, slides, páginas, fóruns e notas de cada disciplina'],
-    'course-detail': ['Conteúdo Essencial da Matéria', 'Exibindo somente o que realmente importa: pendências, provas, PDFs e avisos'],
-    calendar: ['Calendário Acadêmico & Prazos', 'Visualize todas as entregas e provas organizadas por dia do mês'],
-    notifications: ['Central de Notificações & Alertas', 'Avisos do que falta entregar + notificações oficiais do Moodle'],
-    hidden: ['Itens Ocultos', 'Atividades que você ocultou — clique em Desocultar quando quiser trazê-las de volta'],
-    tokens: ['Credenciais & Arquivo Auth do Moodle', 'Salve um arquivo completo com endpoints e tokens para autenticar outras atividades']
+    dashboard: ['Visão Geral', 'Entregas pendentes, notas das matérias e avisos do Moodle'],
+    tasks: ['Todas as Atividades', 'Tarefas, APs, trabalhos e metas pessoais'],
+    aps: ['APs / Questionários', 'Provas e questionários organizados por prazo'],
+    assignments: ['Atividades e Trabalhos', 'Entregas, projetos e arquivos das matérias'],
+    'its-over': ["It's Over", 'Atividades encerradas sem envio aberto no Moodle'],
+    courses: ['Minhas Matérias', 'Materiais, PDFs, fóruns e notas por disciplina'],
+    'course-detail': ['Detalhes da Matéria', 'Conteúdos essenciais, tarefas e boletim individual'],
+    boletim: ['Boletim', 'Notas consolidadas de cada matéria. Clique para ver avaliação por avaliação'],
+    calendar: ['Calendário e Prazos', 'Datas de abertura e encerramento das entregas'],
+    notifications: ['Notificações', 'Alertas de prazo e mensagens do Moodle'],
+    hidden: ['Itens Ocultos', 'Matérias e atividades removidas da visualização principal'],
+    tokens: ['Tokens e API', 'Credenciais, endpoints e exportação de autenticação']
   };
 
   const [title, sub] = headings[viewName] || headings.dashboard;
@@ -299,6 +435,8 @@ function renderCurrentView() {
     renderItsOverView(container);
   } else if (state.currentView === 'courses') {
     renderCoursesView(container);
+  } else if (state.currentView === 'boletim') {
+    renderBoletimView(container);
   } else if (state.currentView === 'course-detail') {
     renderCourseDetailView(container);
   } else if (state.currentView === 'calendar') {
@@ -340,86 +478,70 @@ function renderDashboard(container) {
       <div class="setup-banner" style="flex-direction:column; align-items:stretch; gap:14px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
           <div class="setup-banner-info">
-            <div class="setup-banner-icon">🔑</div>
+            <span class="setup-banner-icon">${svgIcon('key', 18)}</span>
             <div>
-              <h3>Conecte seu Moodle para começar</h3>
-              <p>Cole a URL do Moodle da sua faculdade e o seu Token da API Mobile abaixo — o aplicativo salva automaticamente suas credenciais e carrega suas matérias.</p>
+              <h3>Conecte seu Moodle</h3>
+              <p>Informe a URL do Moodle e seu wstoken abaixo para carregar suas matérias e notas reais.</p>
             </div>
           </div>
-          <button class="btn btn-sm" onclick="openSetupModal()">⚙️ Opções Avançadas / Login</button>
+          <button type="button" class="btn btn-sm" onclick="openSetupModal()">Opções avançadas</button>
         </div>
 
-        <div style="display:grid; grid-template-columns:1fr 1.3fr auto; gap:10px; align-items:center;">
-          <input type="text" id="home-quick-url" class="input-control" placeholder="URL do Moodle (ex: https://moodle.faculdade.edu.br)" value="${escapeHtml(tok.moodleUrl || '')}" />
-          <input type="text" id="home-quick-token" class="input-control" style="font-family:var(--font-mono);" placeholder="Cole seu WSToken (32 chars) ou link moodlemobile://token=..." />
-          <button class="btn btn-primary" id="btn-home-quick-connect" onclick="quickConnectFromHome()">⚡ Conectar & Salvar</button>
+        <div class="quick-connect-row">
+          <div>
+            <label for="home-quick-url" class="sr-only">URL do Moodle</label>
+            <input type="url" id="home-quick-url" class="input-control" style="width:100%;" placeholder="https://moodle.faculdade.edu.br" value="${escapeHtml(tok.moodleUrl || '')}" />
+          </div>
+          <div>
+            <label for="home-quick-token" class="sr-only">WSToken ou link moodlemobile</label>
+            <input type="text" id="home-quick-token" class="input-control" style="width:100%; font-family:var(--font-mono);" placeholder="Cole seu wstoken ou moodlemobile://token=..." />
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-home-quick-connect" onclick="quickConnectFromHome()">Conectar e salvar</button>
         </div>
       </div>
     `
         : ''
     }
 
-    <!-- KPI Cards -->
     <div class="kpi-grid">
-      <div class="kpi-card kpi-indigo" onclick="switchView('tasks')">
-        <div>
-          <div class="kpi-label">Faltando Fazer</div>
-          <div class="kpi-value">${stats.pendingCount}</div>
-          <div class="kpi-sub">
-            <span>📅 ${stats.thisWeekCount} vencem nesta semana</span>
-          </div>
-        </div>
-        <div class="kpi-icon-box">📋</div>
-      </div>
+      <button type="button" class="kpi-card" onclick="switchView('tasks')">
+        <span class="kpi-label">Faltando fazer</span>
+        <span class="kpi-value">${stats.pendingCount}</span>
+        <span class="kpi-sub">${stats.thisWeekCount} vencem nesta semana</span>
+      </button>
 
-      <div class="kpi-card kpi-rose" onclick="setTaskBucketAndGo('overdue')">
-        <div>
-          <div class="kpi-label">Atrasadas / Urgentes</div>
-          <div class="kpi-value" style="color:${stats.overdueCount + stats.urgentCount > 0 ? '#fb7185' : 'inherit'}">
-            ${stats.overdueCount + stats.urgentCount}
-          </div>
-          <div class="kpi-sub">
-            <span>🚨 ${stats.overdueCount} atrasada(s) • ⏰ ${stats.urgentCount} em &lt;48h</span>
-          </div>
-        </div>
-        <div class="kpi-icon-box">🔥</div>
-      </div>
+      <button type="button" class="kpi-card" onclick="setTaskBucketAndGo('overdue')">
+        <span class="kpi-label">Atrasadas e urgentes</span>
+        <span class="kpi-value ${stats.overdueCount + stats.urgentCount > 0 ? 'kpi-value-danger' : ''}">
+          ${stats.overdueCount + stats.urgentCount}
+        </span>
+        <span class="kpi-sub">${stats.overdueCount} atrasada(s), ${stats.urgentCount} em menos de 48h</span>
+      </button>
 
-      <div class="kpi-card kpi-emerald" onclick="setTaskBucketAndGo('completed')">
-        <div>
-          <div class="kpi-label">Concluídas / Entregues</div>
-          <div class="kpi-value">${stats.completedCount}</div>
-          <div class="kpi-sub">
-            <span>🎯 ${stats.completionRate}% de taxa de conclusão</span>
-          </div>
-        </div>
-        <div class="kpi-icon-box">✅</div>
-      </div>
+      <button type="button" class="kpi-card" onclick="setTaskBucketAndGo('completed')">
+        <span class="kpi-label">Concluídas</span>
+        <span class="kpi-value">${stats.completedCount}</span>
+        <span class="kpi-sub">${stats.completionRate}% de conclusão</span>
+      </button>
 
-      <div class="kpi-card kpi-cyan" onclick="switchView('courses')">
-        <div>
-          <div class="kpi-label">Matérias Ativas</div>
-          <div class="kpi-value">${stats.totalCourses}</div>
-          <div class="kpi-sub">
-            <span>🔔 ${stats.unreadNotificationsCount} alertas não lidos</span>
-          </div>
-        </div>
-        <div class="kpi-icon-box">🎓</div>
-      </div>
+      <button type="button" class="kpi-card" onclick="switchView('boletim')">
+        <span class="kpi-label">Matérias ativas</span>
+        <span class="kpi-value">${stats.totalCourses}</span>
+        <span class="kpi-sub">Abrir boletim de notas</span>
+      </button>
     </div>
 
     <div class="dashboard-grid">
-      <!-- Left Column: Radar do Que Falta Fazer -->
       <div>
         <div class="card-panel">
           <div class="panel-header">
             <div>
-              <div class="panel-title">🎯 Radar de Prioridades — O Que Falta Fazer</div>
-              <div class="panel-subtitle">Ordenado automaticamente por urgência, atraso e prazo de entrega</div>
+              <div class="panel-title">O que falta fazer</div>
+              <div class="panel-subtitle">Ordenado por atraso e prazo</div>
             </div>
             <div style="display:flex; gap:8px;">
-              <button class="btn btn-sm" onclick="openModal('modal-custom-task')">➕ Adicionar</button>
-              <button class="btn btn-sm btn-primary" onclick="switchView('tasks')">Ver Todas (${stats.pendingCount}) →</button>
+              <button type="button" class="btn btn-sm" onclick="openModal('modal-custom-task')">Adicionar</button>
+              <button type="button" class="btn btn-sm btn-primary" onclick="switchView('tasks')">Ver todas (${stats.pendingCount})</button>
             </div>
           </div>
 
@@ -427,9 +549,8 @@ function renderDashboard(container) {
             pendingTasks.length === 0
               ? `
             <div class="empty-state">
-              <div class="empty-state-icon">🎉</div>
-              <h3>Tudo em dia! Nenhuma tarefa pendente encontrada.</h3>
-              <p style="font-size:0.84rem; margin-top:4px;">Você concluiu todas as entregas ou nenhuma tarefa corresponde à sua busca.</p>
+              <h3>Nenhuma tarefa pendente</h3>
+              <p>Tudo em dia ou nenhum item corresponde à busca.</p>
             </div>
           `
               : `
@@ -441,52 +562,75 @@ function renderDashboard(container) {
         </div>
       </div>
 
-      <!-- Right Column: Quick Token Bar + Notifications + Courses -->
       <div>
-        <!-- Quick Auth File Card on Dashboard -->
-        <div class="card-panel" style="border-left:3px solid var(--matrix-green);">
-          <div class="panel-header" style="margin-bottom:10px;">
-            <div class="panel-title">🔑 Credenciais & Endpoint API</div>
-            <button class="btn btn-sm" onclick="switchView('tokens')">Menu Completo →</button>
-          </div>
-          <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
-            <input type="text" readonly class="token-mono-input" value="${escapeHtml(tok.restEndpoint || tok.moodleUrl || 'Configure seu Moodle')}" />
-            <button class="btn btn-primary btn-sm" onclick="downloadAuthFile(null, 'json')">💾 Salvar Auth</button>
-          </div>
-          <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.75rem; color:var(--text-secondary);">
-            <span>Token: <code>${escapeHtml(tok.wstoken ? maskToken(tok.wstoken) : 'Não configurado')}</code></span>
-            <span>User ID: <strong>${escapeHtml(dash.siteInfo?.userid || '-')}</strong></span>
-          </div>
-        </div>
-
-        <!-- Notifications & Alerts Box -->
         <div class="card-panel">
           <div class="panel-header">
             <div>
-              <div class="panel-title">🔔 Alertas & Notificações</div>
-              <div class="panel-subtitle">Avisos de prazos críticos e mensagens do Moodle</div>
+              <div class="panel-title">Suas matérias</div>
+              <div class="panel-subtitle">Clique para abrir conteúdos e notas</div>
             </div>
-            <button class="btn btn-sm" onclick="switchView('notifications')">Ver Todos →</button>
+            <button type="button" class="btn btn-sm" onclick="switchView('boletim')">Boletim</button>
+          </div>
+
+          <div class="course-mini-list">
+            ${activeCourses
+              .slice(0, 6)
+              .map(c => {
+                const gd = getCourseGradeDisplay(c);
+                return `
+                  <button type="button" class="course-mini-row" onclick="openCourse(${c.id})">
+                    <div class="course-mini-top">
+                      <span class="course-mini-name">${escapeHtml(c.alias)}</span>
+                      <div style="display:flex; gap:6px; flex-shrink:0; align-items:center;">
+                        ${
+                          gd.hasAny
+                            ? `<span class="urgency-badge ${gd.isOfficial ? 'urgency-completed' : 'urgency-this_week'}">${escapeHtml(gd.text)}</span>`
+                            : ''
+                        }
+                        ${
+                          c.pendingTasksCount > 0
+                            ? `<span class="nav-badge danger">${c.pendingTasksCount}</span>`
+                            : `<span class="nav-badge">ok</span>`
+                        }
+                      </div>
+                    </div>
+                    <div class="progress-track">
+                      <div class="progress-fill" style="transform:scaleX(${Math.max(0, Math.min(100, c.progress || 0)) / 100}); background:${c.color};"></div>
+                    </div>
+                  </button>
+                `;
+              })
+              .join('')}
+          </div>
+        </div>
+
+        <div class="card-panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-title">Alertas recentes</div>
+              <div class="panel-subtitle">Prazos próximos e mensagens</div>
+            </div>
+            <button type="button" class="btn btn-sm" onclick="switchView('notifications')">Ver todos</button>
           </div>
 
           ${
             unreadNotifs.length === 0
               ? `<div class="empty-state" style="padding:18px;"><p>Nenhuma notificação pendente.</p></div>`
-              : `<div style="display:flex; flex-direction:column; gap:10px;">
+              : `<div class="alert-list">
                   ${unreadNotifs
                     .map(
                       n => `
-                    <div style="padding:11px 13px; border-radius:10px; background:var(--bg-elevated); border:1px solid var(--border-subtle); border-left:3px solid ${
+                    <div class="alert-row" style="border-left-color:${
                       n.severity === 'critical'
-                        ? '#f87171'
+                        ? 'var(--accent-danger)'
                         : n.severity === 'warning'
-                        ? '#fbbf24'
+                        ? 'var(--accent-warn)'
                         : n.severity === 'success'
-                        ? '#4ade80'
-                        : '#a1a1aa'
+                        ? 'var(--accent-ok)'
+                        : 'var(--border-strong)'
                     };">
-                      <div style="font-size:0.84rem; font-weight:700; margin-bottom:2px;">${escapeHtml(n.title)}</div>
-                      <div style="font-size:0.77rem; color:var(--text-secondary);">${escapeHtml(n.message)}</div>
+                      <div class="alert-row-title">${escapeHtml(n.title)}</div>
+                      <div class="alert-row-msg">${escapeHtml(n.message)}</div>
                     </div>
                   `
                     )
@@ -495,49 +639,19 @@ function renderDashboard(container) {
           }
         </div>
 
-        <!-- Active Courses Progress -->
         <div class="card-panel">
-          <div class="panel-header">
-            <div>
-              <div class="panel-title">📚 Suas Matérias</div>
-              <div class="panel-subtitle">Clique em uma matéria para acessar apostilas, slides e tarefas</div>
-            </div>
-            <button class="btn btn-sm" onclick="switchView('courses')">Ver Todas →</button>
+          <div class="panel-header" style="margin-bottom:10px;">
+            <div class="panel-title">Credenciais API</div>
+            <button type="button" class="btn btn-sm" onclick="switchView('tokens')">Gerenciar</button>
           </div>
-
-          <div style="display:flex; flex-direction:column; gap:12px;">
-            ${activeCourses
-              .slice(0, 6)
-              .map(
-                c => `
-              <div style="padding:12px 14px; border-radius:12px; background:var(--bg-elevated); border:1px solid var(--border-subtle); cursor:pointer;" onclick="openCourse(${c.id})">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
-                  <div style="display:flex; align-items:center; gap:8px; min-width:0;">
-                    <span style="width:10px; height:10px; border-radius:50%; background:${c.color}; flex-shrink:0;"></span>
-                    <span style="font-size:0.88rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                      ${escapeHtml(c.alias)}
-                    </span>
-                  </div>
-                  <div style="display:flex; gap:6px; flex-shrink:0;">
-                    ${
-                      c.currentGrade
-                        ? `<span class="nav-badge" style="background:rgba(16,185,129,0.18); color:#6ee7b7;">Nota: ${escapeHtml(c.currentGrade)}</span>`
-                        : ''
-                    }
-                    ${
-                      c.pendingTasksCount > 0
-                        ? `<span class="nav-badge danger">${c.pendingTasksCount} pend.</span>`
-                        : `<span class="nav-badge">Em dia</span>`
-                    }
-                  </div>
-                </div>
-                <div class="progress-track">
-                  <div class="progress-fill" style="width:${c.progress || 0}%; background:${c.color};"></div>
-                </div>
-              </div>
-            `
-              )
-              .join('')}
+          <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+            <label for="dash-endpoint-preview" class="sr-only">Endpoint REST do Moodle</label>
+            <input id="dash-endpoint-preview" type="text" readonly class="token-mono-input" value="${escapeHtml(tok.restEndpoint || tok.moodleUrl || 'Configure seu Moodle')}" />
+            <button type="button" class="btn btn-primary btn-sm" onclick="downloadAuthFile(null, 'json')">Salvar Auth</button>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.75rem; color:var(--text-secondary);">
+            <span>Token: <code>${escapeHtml(tok.wstoken ? maskToken(tok.wstoken) : 'Não configurado')}</code></span>
+            <span class="tabular">ID: <strong>${escapeHtml(dash.siteInfo?.userid || '-')}</strong></span>
           </div>
         </div>
       </div>
@@ -555,14 +669,14 @@ async function quickConnectFromHome() {
   const moodleUrl = document.getElementById('home-quick-url')?.value.trim() || '';
   const wstoken = document.getElementById('home-quick-token')?.value.trim() || '';
   if (!moodleUrl || !wstoken) {
-    showToast('Informe a URL do Moodle e o seu Token da API.', '⚠️');
+    showToast('Informe a URL do Moodle e o seu token da API.');
     return;
   }
 
   const btn = document.getElementById('btn-home-quick-connect');
   const orig = btn ? btn.textContent : '';
   if (btn) {
-    btn.textContent = '⏳ Salvando & Conectando...';
+    btn.textContent = 'Conectando...';
     btn.disabled = true;
   }
 
@@ -577,13 +691,13 @@ async function quickConnectFromHome() {
       })
     });
     if (res.syncError) {
-      showToast(`Token salvo, mas houve erro ao conectar: ${res.syncError}`, '⚠️');
+      showToast(`Token salvo, mas houve erro ao conectar: ${res.syncError}`);
     } else {
-      showToast('Token salvo e Moodle sincronizado com sucesso!', '🎓');
+      showToast('Token salvo e Moodle sincronizado.');
     }
     await loadInitialData(false);
   } catch (err) {
-    showToast(`Erro: ${err.message}`, '🚨');
+    showToast(`Erro: ${err.message}`);
   } finally {
     if (btn) {
       btn.textContent = orig;
@@ -599,8 +713,8 @@ function renderTaskCardHtml(t) {
   const submissionLabels = {
     new: 'Não entregue',
     pending: 'Pendente',
-    draft: '⚠️ Rascunho salvo (Falta enviar!)',
-    submitted: '✅ Enviado no Moodle',
+    draft: 'Rascunho salvo (falta enviar)',
+    submitted: 'Enviado no Moodle',
     reopened: 'Reaberto'
   };
   const subLabel = submissionLabels[t.submissionStatus] || t.submissionStatus;
@@ -610,18 +724,18 @@ function renderTaskCardHtml(t) {
       <div class="task-left">
         <div class="task-body">
           <div class="task-meta-top">
-            <span class="course-chip" style="background:${t.courseColor}22; color:${t.courseColor}; border:1px solid ${t.courseColor}44;" onclick="openCourse(${t.courseId})">
+            <button type="button" class="course-chip" onclick="openCourse(${t.courseId})">
               ${getModIcon(t.type)} ${escapeHtml(t.courseShortname || t.courseAlias)}
-            </span>
+            </button>
             <span class="urgency-badge urgency-${t.urgency}">
-              ${escapeHtml(t.urgencyLabel)} ${t.dueDate && !t.completed ? `• ${formatRelativeTime(t.dueDate)}` : ''}
+              ${escapeHtml(t.urgencyLabel)}${t.dueDate && !t.completed ? `, ${formatRelativeTime(t.dueDate)}` : ''}
             </span>
-            <span style="font-size:0.72rem; color:var(--text-secondary); font-weight:600;">
+            <span style="font-size:0.74rem; color:var(--text-muted);">
               ${escapeHtml(t.typeLabel)}
             </span>
             ${
               t.grade
-                ? `<span class="urgency-badge urgency-completed">🏆 Nota: ${escapeHtml(t.grade)}</span>`
+                ? `<span class="urgency-badge urgency-completed">Nota: ${escapeHtml(t.grade)}</span>`
                 : ''
             }
           </div>
@@ -632,9 +746,7 @@ function renderTaskCardHtml(t) {
 
           ${
             t.feedback
-              ? `<div style="font-size:0.77rem; color:#6ee7b7; background:rgba(16,185,129,0.1); padding:6px 10px; border-radius:6px; margin-bottom:6px;">
-                  💬 <strong>Feedback do Professor:</strong> ${escapeHtml(t.feedback)}
-                 </div>`
+              ? `<div class="task-feedback"><strong>Feedback:</strong> ${escapeHtml(t.feedback)}</div>`
               : ''
           }
 
@@ -644,8 +756,8 @@ function renderTaskCardHtml(t) {
                   ${t.attachments
                     .map(
                       att => `
-                    <button class="file-chip" onclick="previewOrDownloadFile('${escapeHtml(att.fileurl)}', '${escapeHtml(att.filename)}', '${escapeHtml(att.mimetype || '')}')">
-                      📎 ${escapeHtml(att.filename)} <span style="color:var(--text-muted);">(${formatFileSize(att.filesize)})</span>
+                    <button type="button" class="file-chip" onclick="previewOrDownloadFile('${escapeHtml(att.fileurl)}', '${escapeHtml(att.filename)}', '${escapeHtml(att.mimetype || '')}')">
+                      ${svgIcon('file', 12)} ${escapeHtml(att.filename)} <span style="color:var(--text-muted);">(${formatFileSize(att.filesize)})</span>
                     </button>
                   `
                     )
@@ -655,27 +767,27 @@ function renderTaskCardHtml(t) {
           }
 
           <div class="task-footer-meta">
-            ${t.openDate ? `<span>🟢 Início: <strong>${formatDateTime(t.openDate)}</strong></span>` : ''}
-            <span>📅 Prazo: <strong>${formatDateTime(t.dueDate)}</strong></span>
-            <span>📌 Status: <strong>${escapeHtml(subLabel)}</strong></span>
+            ${t.openDate ? `<span>Início: <strong>${formatDateTime(t.openDate)}</strong></span>` : ''}
+            <span>Prazo: <strong>${formatDateTime(t.dueDate)}</strong></span>
+            <span>Status: <strong>${escapeHtml(subLabel)}</strong></span>
           </div>
         </div>
       </div>
 
-      <div class="task-actions" style="flex-wrap:wrap;">
-        <button class="btn btn-sm ${t.hidden ? 'btn-primary' : ''}" onclick="toggleTaskHidden('${escapeHtml(t.key)}', ${!t.hidden})" title="${t.hidden ? 'Restaurar item para a lista principal' : 'Ocultar este item das listas'}">
-          ${t.hidden ? '👁️ Desocultar' : '🙈 Ocultar'}
+      <div class="task-actions">
+        <button type="button" class="btn btn-sm ${t.hidden ? 'btn-primary' : ''}" onclick="toggleTaskHidden('${escapeHtml(t.key)}', ${!t.hidden})" title="${t.hidden ? 'Restaurar item' : 'Ocultar item'}">
+          ${t.hidden ? 'Desocultar' : 'Ocultar'}
         </button>
 
         ${
           t.url
-            ? `<a href="${escapeHtml(t.url)}" target="_blank" rel="noopener" class="btn btn-sm" title="Abrir atividade diretamente no Moodle">↗ Moodle</a>`
+            ? `<a href="${escapeHtml(t.url)}" target="_blank" rel="noopener" class="btn btn-sm" title="Abrir atividade no Moodle">Moodle ${svgIcon('external', 12)}</a>`
             : ''
         }
 
         ${
           t.isCustom
-            ? `<button class="btn btn-sm btn-danger" onclick="deleteCustomTask('${escapeHtml(String(t.id))}')" title="Excluir tarefa pessoal">🗑️</button>`
+            ? `<button type="button" class="btn btn-sm btn-danger btn-icon" aria-label="Excluir tarefa pessoal" onclick="deleteCustomTask('${escapeHtml(String(t.id))}')" title="Excluir tarefa pessoal">${svgIcon('trash', 13)}</button>`
             : ''
         }
       </div>
@@ -689,10 +801,10 @@ async function toggleTaskHidden(taskKey, hidden) {
       method: 'POST',
       body: JSON.stringify({ taskKey, hidden: Boolean(hidden) })
     });
-    showToast(hidden ? 'Item ocultado! Você pode restaurá-lo em 🙈 Itens Ocultos.' : 'Item restaurado com sucesso!', hidden ? '🙈' : '👁️');
+    showToast(hidden ? 'Item ocultado. Restaure em Itens Ocultos.' : 'Item restaurado.');
     await loadInitialData(false);
   } catch (err) {
-    showToast(`Erro ao atualizar item: ${err.message}`, '🚨');
+    showToast(`Erro ao atualizar item: ${err.message}`);
   }
 }
 window.toggleTaskHidden = toggleTaskHidden;
@@ -707,10 +819,10 @@ async function unhideAllTasks() {
         body: JSON.stringify({ courseId: c.id, hidden: false })
       });
     }
-    showToast('Todos os itens e matérias ocultos foram restaurados!', '👁️');
+    showToast('Todos os itens e matérias ocultos foram restaurados.');
     await loadInitialData(false);
   } catch (err) {
-    showToast(err.message, '🚨');
+    showToast(err.message);
   }
 }
 window.unhideAllTasks = unhideAllTasks;
@@ -734,17 +846,17 @@ function renderHiddenTasksView(container) {
   const totalHidden = hiddenCourses.length + hiddenTasks.length;
 
   container.innerHTML = `
-    <div class="setup-banner" style="border-left-color:#a1a1aa;">
+    <div class="setup-banner" style="border-left-color:var(--border-strong);">
       <div class="setup-banner-info">
-        <div class="setup-banner-icon">🙈</div>
+        <span class="setup-banner-icon">${svgIcon('eyeOff', 18)}</span>
         <div>
-          <h3>Menu de Itens Ocultos (${totalHidden})</h3>
-          <p>Matérias e atividades que você ocultou aparecem aqui. Clique em <strong>👁️ Desocultar</strong> para devolvê-las à lista normal.</p>
+          <h3>Itens ocultos (${totalHidden})</h3>
+          <p>Matérias e atividades ocultadas ficam guardadas aqui até você restaurar.</p>
         </div>
       </div>
       ${
         totalHidden > 0
-          ? `<button class="btn btn-primary btn-sm" onclick="unhideAllTasks()">👁️ Desocultar Tudo</button>`
+          ? `<button type="button" class="btn btn-primary btn-sm" onclick="unhideAllTasks()">Desocultar tudo</button>`
           : ''
       }
     </div>
@@ -754,9 +866,8 @@ function renderHiddenTasksView(container) {
         ? `
       <div class="card-panel">
         <div class="empty-state">
-          <div class="empty-state-icon">✨</div>
-          <h3>Nenhuma matéria ou atividade oculta no momento</h3>
-          <p style="font-size:0.84rem; margin-top:4px;">Use o botão <strong>🙈 Ocultar</strong> em qualquer matéria ou atividade para removê-la da sua lista principal.</p>
+          <h3>Nenhum item oculto</h3>
+          <p>Use o botão Ocultar em qualquer matéria ou atividade para removê-la da lista principal.</p>
         </div>
       </div>
     `
@@ -766,7 +877,7 @@ function renderHiddenTasksView(container) {
           ? `
         <div class="card-panel">
           <div class="panel-header">
-            <div class="panel-title">📚 Matérias Ocultas (${hiddenCourses.length})</div>
+            <div class="panel-title">Matérias ocultas (${hiddenCourses.length})</div>
           </div>
           <div class="task-list">
             ${hiddenCourses
@@ -776,17 +887,17 @@ function renderHiddenTasksView(container) {
                 <div class="task-body">
                   <div class="task-meta-top">
                     <span class="course-code">${escapeHtml(c.shortname)}</span>
-                    <span style="font-size:0.74rem; color:var(--text-secondary);">📂 ${escapeHtml(c.categoryname || 'Disciplina')}</span>
+                    <span style="font-size:0.75rem; color:var(--text-secondary);">${escapeHtml(c.categoryname || 'Disciplina')}</span>
                   </div>
                   <div class="task-title">${escapeHtml(c.alias)}</div>
                   <div class="task-footer-meta">
                     <span>Progresso: <strong>${c.progress || 0}%</strong></span>
-                    ${c.currentGrade ? `<span>🏆 Nota: <strong>${escapeHtml(c.currentGrade)}</strong></span>` : ''}
+                    ${c.currentGrade ? `<span>Nota: <strong>${escapeHtml(c.currentGrade)}</strong></span>` : ''}
                   </div>
                 </div>
                 <div class="task-actions">
-                  <button class="btn btn-primary btn-sm" onclick="toggleCoursePref(${c.id}, 'hidden', false)">
-                    👁️ Desocultar Matéria
+                  <button type="button" class="btn btn-primary btn-sm" onclick="toggleCoursePref(${c.id}, 'hidden', false)">
+                    Desocultar matéria
                   </button>
                 </div>
               </div>
@@ -804,7 +915,7 @@ function renderHiddenTasksView(container) {
           ? `
         <div class="card-panel">
           <div class="panel-header">
-            <div class="panel-title">📋 Atividades & Módulos Ocultos (${hiddenTasks.length})</div>
+            <div class="panel-title">Atividades ocultas (${hiddenTasks.length})</div>
           </div>
           <div class="task-list">${hiddenTasks.map(t => renderTaskCardHtml(t)).join('')}</div>
         </div>
@@ -822,10 +933,10 @@ async function toggleTaskCompleted(taskKey, cmid, completed) {
       method: 'POST',
       body: JSON.stringify({ taskKey, cmid, completed, syncMoodle: true })
     });
-    showToast(completed ? 'Atividade marcada como concluída!' : 'Atividade marcada como pendente.', completed ? '✅' : '↩️');
+    showToast(completed ? 'Atividade marcada como concluída.' : 'Atividade marcada como pendente.');
     await loadInitialData(false);
   } catch (err) {
-    showToast(`Erro ao atualizar tarefa: ${err.message}`, '🚨');
+    showToast(`Erro ao atualizar tarefa: ${err.message}`);
   }
 }
 window.toggleTaskCompleted = toggleTaskCompleted;
@@ -836,10 +947,10 @@ async function changeTaskStatus(taskKey, status) {
       method: 'POST',
       body: JSON.stringify({ taskKey, status, completed: status === 'done' })
     });
-    showToast('Status da tarefa atualizado!', '📌');
+    showToast('Status atualizado.');
     await loadInitialData(false);
   } catch (err) {
-    showToast(err.message, '🚨');
+    showToast(err.message);
   }
 }
 window.changeTaskStatus = changeTaskStatus;
@@ -847,10 +958,10 @@ window.changeTaskStatus = changeTaskStatus;
 async function deleteCustomTask(id) {
   try {
     await apiFetch(`/api/tasks/custom/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    showToast('Tarefa pessoal removida.', '🗑️');
+    showToast('Tarefa pessoal removida.');
     await loadInitialData(false);
   } catch (err) {
-    showToast(err.message, '🚨');
+    showToast(err.message);
   }
 }
 window.deleteCustomTask = deleteCustomTask;
@@ -863,7 +974,6 @@ function renderTasksView(container, scope = 'all') {
   const q = state.searchQuery.trim().toLowerCase();
   const activeCourses = (dash.courses || []).filter(c => !c.hidden);
 
-  // If entering aps/assignments while bucket is 'aps' or 'assignments', reset to 'todo'
   const activeBucket =
     scope !== 'all' && (f.bucket === 'aps' || f.bucket === 'assignments') ? 'todo' : f.bucket;
 
@@ -913,53 +1023,52 @@ function renderTasksView(container, scope = 'all') {
     <div class="card-panel">
       <div class="panel-header">
         <div class="filter-bar" style="margin-bottom:0;">
-          <button class="filter-pill ${activeBucket === 'todo' ? 'active' : ''}" onclick="updateTaskFilter('bucket','todo')">
-            📋 A Fazer (${counts.todo})
+          <button type="button" class="filter-pill ${activeBucket === 'todo' ? 'active' : ''}" onclick="updateTaskFilter('bucket','todo')">
+            A fazer (${counts.todo})
           </button>
           ${
             scope === 'all'
               ? `
-            <button class="filter-pill ${activeBucket === 'aps' ? 'active' : ''}" onclick="updateTaskFilter('bucket','aps')">
-              📝 APs / Questionários (${counts.aps})
+            <button type="button" class="filter-pill ${activeBucket === 'aps' ? 'active' : ''}" onclick="updateTaskFilter('bucket','aps')">
+              APs (${counts.aps})
             </button>
-            <button class="filter-pill ${activeBucket === 'assignments' ? 'active' : ''}" onclick="updateTaskFilter('bucket','assignments')">
-              📤 Atividades & Trabalhos (${counts.assignments})
+            <button type="button" class="filter-pill ${activeBucket === 'assignments' ? 'active' : ''}" onclick="updateTaskFilter('bucket','assignments')">
+              Trabalhos (${counts.assignments})
             </button>
           `
               : ''
           }
-          <button class="filter-pill ${activeBucket === 'overdue' ? 'active' : ''}" onclick="updateTaskFilter('bucket','overdue')">
-            🚨 Atrasadas (${counts.overdue})
+          <button type="button" class="filter-pill ${activeBucket === 'overdue' ? 'active' : ''}" onclick="updateTaskFilter('bucket','overdue')">
+            Atrasadas (${counts.overdue})
           </button>
-          <button class="filter-pill ${activeBucket === 'urgent' ? 'active' : ''}" onclick="updateTaskFilter('bucket','urgent')">
-            ⏰ Urgentes &lt;48h (${counts.urgent})
+          <button type="button" class="filter-pill ${activeBucket === 'urgent' ? 'active' : ''}" onclick="updateTaskFilter('bucket','urgent')">
+            Urgentes (${counts.urgent})
           </button>
-          <button class="filter-pill ${activeBucket === 'week' ? 'active' : ''}" onclick="updateTaskFilter('bucket','week')">
-            📅 Esta Semana (${counts.week})
+          <button type="button" class="filter-pill ${activeBucket === 'week' ? 'active' : ''}" onclick="updateTaskFilter('bucket','week')">
+            Esta semana (${counts.week})
           </button>
-          <button class="filter-pill ${activeBucket === 'nodate' ? 'active' : ''}" onclick="updateTaskFilter('bucket','nodate')">
-            📌 Sem Prazo Fixo (${counts.nodate})
+          <button type="button" class="filter-pill ${activeBucket === 'nodate' ? 'active' : ''}" onclick="updateTaskFilter('bucket','nodate')">
+            Sem prazo (${counts.nodate})
           </button>
-          <button class="filter-pill ${activeBucket === 'completed' ? 'active' : ''}" onclick="updateTaskFilter('bucket','completed')">
-            ✅ Concluídas (${counts.completed})
+          <button type="button" class="filter-pill ${activeBucket === 'completed' ? 'active' : ''}" onclick="updateTaskFilter('bucket','completed')">
+            Concluídas (${counts.completed})
           </button>
-          <button class="filter-pill ${activeBucket === 'its_over' ? 'active' : ''}" onclick="updateTaskFilter('bucket','its_over')">
-            💀 It's Over (${counts.its_over})
+          <button type="button" class="filter-pill ${activeBucket === 'its_over' ? 'active' : ''}" onclick="updateTaskFilter('bucket','its_over')">
+            It's Over (${counts.its_over})
           </button>
-          <button class="filter-pill ${activeBucket === 'pending' ? 'active' : ''}" onclick="updateTaskFilter('bucket','pending')">
-            📊 Todas Faltando (${counts.pending})
+          <button type="button" class="filter-pill ${activeBucket === 'pending' ? 'active' : ''}" onclick="updateTaskFilter('bucket','pending')">
+            Todas faltando (${counts.pending})
           </button>
         </div>
 
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-          <select class="select-control" onchange="updateTaskFilter('courseId', this.value)">
-            <option value="all">📚 Todas as Matérias</option>
+          <label for="filter-task-course" class="sr-only">Filtrar por matéria</label>
+          <select id="filter-task-course" class="select-control" onchange="updateTaskFilter('courseId', this.value)">
+            <option value="all">Todas as matérias</option>
             ${activeCourses
               .map(
                 c =>
-                  `<option value="${c.id}" ${String(f.courseId) === String(c.id) ? 'selected' : ''}>${escapeHtml(
-                    c.alias
-                  )}</option>`
+                  `<option value="${c.id}" ${String(f.courseId) === String(c.id) ? 'selected' : ''}>${escapeHtml(c.alias)}</option>`
               )
               .join('')}
           </select>
@@ -967,23 +1076,24 @@ function renderTasksView(container, scope = 'all') {
           ${
             scope === 'all'
               ? `
-            <select class="select-control" onchange="updateTaskFilter('type', this.value)">
-              <option value="all">🏷️ Todos os Tipos</option>
-              <option value="assign" ${f.type === 'assign' ? 'selected' : ''}>📤 Tarefas / Entregas</option>
-              <option value="quiz" ${f.type === 'quiz' ? 'selected' : ''}>📝 Questionários / Provas</option>
-              <option value="resource" ${f.type === 'resource' ? 'selected' : ''}>📄 Leituras / PDFs</option>
-              <option value="forum" ${f.type === 'forum' ? 'selected' : ''}>💬 Fóruns</option>
-              <option value="custom" ${f.type === 'custom' ? 'selected' : ''}>🎯 Metas Pessoais</option>
+            <label for="filter-task-type" class="sr-only">Filtrar por tipo</label>
+            <select id="filter-task-type" class="select-control" onchange="updateTaskFilter('type', this.value)">
+              <option value="all">Todos os tipos</option>
+              <option value="assign" ${f.type === 'assign' ? 'selected' : ''}>Tarefas e entregas</option>
+              <option value="quiz" ${f.type === 'quiz' ? 'selected' : ''}>Questionários e provas</option>
+              <option value="resource" ${f.type === 'resource' ? 'selected' : ''}>Leituras e PDFs</option>
+              <option value="forum" ${f.type === 'forum' ? 'selected' : ''}>Fóruns</option>
+              <option value="custom" ${f.type === 'custom' ? 'selected' : ''}>Metas pessoais</option>
             </select>
           `
               : ''
           }
 
-          <button class="btn btn-sm ${f.layout === 'list' ? 'btn-primary' : ''}" onclick="updateTaskFilter('layout', 'list')">
-            📋 Lista
+          <button type="button" class="btn btn-sm ${f.layout === 'list' ? 'btn-primary' : ''}" onclick="updateTaskFilter('layout', 'list')">
+            Lista
           </button>
-          <button class="btn btn-sm ${f.layout === 'kanban' ? 'btn-primary' : ''}" onclick="updateTaskFilter('layout', 'kanban')">
-            🗂️ Kanban
+          <button type="button" class="btn btn-sm ${f.layout === 'kanban' ? 'btn-primary' : ''}" onclick="updateTaskFilter('layout', 'kanban')">
+            Kanban
           </button>
         </div>
       </div>
@@ -992,9 +1102,8 @@ function renderTasksView(container, scope = 'all') {
         filtered.length === 0
           ? `
         <div class="empty-state">
-          <div class="empty-state-icon">✨</div>
-          <h3>Nenhuma atividade encontrada neste filtro</h3>
-          <p style="font-size:0.84rem; margin-top:4px;">Experimente trocar o filtro acima ou adicione uma tarefa/prova manual.</p>
+          <h3>Nenhuma atividade neste filtro</h3>
+          <p>Troque o filtro acima ou adicione uma tarefa manual.</p>
         </div>
       `
           : f.layout === 'kanban'
@@ -1021,21 +1130,21 @@ function renderKanbanHtml(allTasks, f, q) {
     <div class="kanban-board">
       <div class="kanban-col">
         <div class="kanban-col-header">
-          <span>📋 A Fazer / Pendentes</span>
+          <span>A fazer</span>
           <span class="nav-badge danger">${todo.length}</span>
         </div>
         ${todo.map(t => renderTaskCardHtml(t)).join('')}
       </div>
       <div class="kanban-col">
         <div class="kanban-col-header">
-          <span>⚡ Em Andamento / Rascunho</span>
+          <span>Em andamento / Rascunho</span>
           <span class="nav-badge warning">${doing.length}</span>
         </div>
         ${doing.map(t => renderTaskCardHtml(t)).join('')}
       </div>
       <div class="kanban-col">
         <div class="kanban-col-header">
-          <span>✅ Concluídas / Entregues</span>
+          <span>Concluídas</span>
           <span class="nav-badge">${done.length}</span>
         </div>
         ${done.slice(0, 15).map(t => renderTaskCardHtml(t)).join('')}
@@ -1068,25 +1177,26 @@ function renderItsOverView(container) {
   });
 
   container.innerHTML = `
-    <div class="setup-banner" style="border-left-color:#52525b;">
+    <div class="setup-banner" style="border-left-color:var(--border-strong);">
       <div class="setup-banner-info">
-        <div class="setup-banner-icon">💀</div>
+        <span class="setup-banner-icon">${svgIcon('alert', 18)}</span>
         <div>
-          <h3>It's Over — Atividades com Prazo Encerrado & Sem Envio Aberto (${itsOverTasks.length})</h3>
-          <p>Estas atividades já passaram do prazo e o Moodle bloqueou o envio/tentativa. Elas foram removidas da sua lista de <strong>Urgentes</strong> para não atrapalhar o foco no que ainda dá para fazer.</p>
+          <h3>It's Over (${itsOverTasks.length})</h3>
+          <p>Atividades vencidas que não aceitam mais envio no Moodle. Elas ficam separadas da lista de urgentes.</p>
         </div>
       </div>
-      <select class="select-control" onchange="updateTaskFilter('courseId', this.value)">
-        <option value="all">📚 Todas as Matérias</option>
-        ${activeCourses
-          .map(
-            c =>
-              `<option value="${c.id}" ${String(fCourse) === String(c.id) ? 'selected' : ''}>${escapeHtml(
-                c.alias
-              )}</option>`
-          )
-          .join('')}
-      </select>
+      <div>
+        <label for="filter-itsover-course" class="sr-only">Filtrar por matéria</label>
+        <select id="filter-itsover-course" class="select-control" onchange="updateTaskFilter('courseId', this.value)">
+          <option value="all">Todas as matérias</option>
+          ${activeCourses
+            .map(
+              c =>
+                `<option value="${c.id}" ${String(fCourse) === String(c.id) ? 'selected' : ''}>${escapeHtml(c.alias)}</option>`
+            )
+            .join('')}
+        </select>
+      </div>
     </div>
 
     <div class="card-panel">
@@ -1094,9 +1204,8 @@ function renderItsOverView(container) {
         itsOverTasks.length === 0
           ? `
         <div class="empty-state">
-          <div class="empty-state-icon">🎉</div>
-          <h3>Nenhuma atividade no It's Over!</h3>
-          <p style="font-size:0.84rem; margin-top:4px;">Todas as suas atividades vencidas ainda aceitam envio ou já foram concluídas.</p>
+          <h3>Nenhuma atividade encerrada</h3>
+          <p>Todas as atividades vencidas ainda aceitam envio ou já foram concluídas.</p>
         </div>
       `
           : `<div class="task-list">${itsOverTasks.map(t => renderTaskCardHtml(t)).join('')}</div>`
@@ -1105,7 +1214,166 @@ function renderItsOverView(container) {
   `;
 }
 
-/* ------------------------- 3. Courses & Content Explorer View ------------------------- */
+/* ------------------------- 3. Boletim View ------------------------- */
+
+function renderBoletimView(container) {
+  const dash = state.dashboard;
+  const q = state.searchQuery.trim().toLowerCase();
+  const activeCourses = (dash.courses || []).filter(c => !c.hidden);
+
+  const rows = activeCourses.map(c => {
+    const gd = getCourseGradeDisplay(c);
+    return { course: c, ...gd };
+  });
+
+  const officialScores = rows
+    .filter(r => r.isOfficial && typeof r.fg.moodleRaw === 'number' && !Number.isNaN(r.fg.moodleRaw))
+    .map(r => r.fg.moodleRaw);
+  const avgGeneral =
+    officialScores.length > 0
+      ? formatPtBrNumber(officialScores.reduce((acc, v) => acc + v, 0) / officialScores.length)
+      : '—';
+
+  const coursesWithAnyGrade = rows.filter(r => r.hasAny).length;
+  const totalGradedItems = rows.reduce((acc, r) => acc + (r.fg.gradedCount || 0), 0);
+  const totalItems = rows.reduce((acc, r) => acc + (r.fg.totalItemsCount || 0), 0);
+
+  const filtered = rows.filter(r => {
+    if (state.boletimFilter === 'graded' && !r.hasAny) return false;
+    if (state.boletimFilter === 'pending' && r.hasAny) return false;
+    if (q) {
+      return `${r.course.alias} ${r.course.shortname} ${r.course.categoryname || ''}`.toLowerCase().includes(q);
+    }
+    return true;
+  });
+
+  container.innerHTML = `
+    <div class="kpi-grid cols-3">
+      <div class="kpi-card kpi-card-static">
+        <span class="kpi-label">Média geral oficial</span>
+        <span class="kpi-value ${officialScores.length > 0 ? 'kpi-value-ok' : ''}">${avgGeneral}</span>
+        <span class="kpi-sub">${officialScores.length > 0 ? `Baseada em ${officialScores.length} matéria(s) fechada(s)` : 'Nenhuma média final fechada ainda'}</span>
+      </div>
+      <div class="kpi-card kpi-card-static">
+        <span class="kpi-label">Matérias com nota</span>
+        <span class="kpi-value">${coursesWithAnyGrade} / ${activeCourses.length}</span>
+        <span class="kpi-sub">Disciplinas ativas no semestre</span>
+      </div>
+      <div class="kpi-card kpi-card-static">
+        <span class="kpi-label">Avaliações lançadas</span>
+        <span class="kpi-value">${totalGradedItems} / ${totalItems}</span>
+        <span class="kpi-sub">Itens com nota registrada no Moodle</span>
+      </div>
+    </div>
+
+    <div class="card-panel">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title">Boletim por matéria</div>
+          <div class="panel-subtitle">Clique em uma matéria para abrir cada nota separada e o fechamento final</div>
+        </div>
+        <div class="filter-bar" style="margin-bottom:0;">
+          <button type="button" class="filter-pill ${state.boletimFilter === 'all' ? 'active' : ''}" onclick="setBoletimFilter('all')">
+            Todas (${rows.length})
+          </button>
+          <button type="button" class="filter-pill ${state.boletimFilter === 'graded' ? 'active' : ''}" onclick="setBoletimFilter('graded')">
+            Com notas (${coursesWithAnyGrade})
+          </button>
+          <button type="button" class="filter-pill ${state.boletimFilter === 'pending' ? 'active' : ''}" onclick="setBoletimFilter('pending')">
+            Sem notas (${rows.length - coursesWithAnyGrade})
+          </button>
+        </div>
+      </div>
+
+      ${
+        filtered.length === 0
+          ? `
+        <div class="empty-state">
+          <h3>Nenhuma matéria encontrada</h3>
+          <p>Ajuste o filtro ou sincronize com o Moodle.</p>
+        </div>
+      `
+          : `
+        <div class="table-scroll">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th>Matéria</th>
+                <th>Etapas / Parciais</th>
+                <th class="num">Lançadas</th>
+                <th class="num">Nota Final</th>
+                <th class="num">Ação</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered
+                .map(r => {
+                  const { course, fg, gs, isOfficial, isPartial, hasAny, text } = r;
+                  const namedGroups = (gs.groups || []).filter(g => g.categoryId !== null && g.groupName && g.groupName !== 'Avaliações');
+                  const chipsHtml =
+                    namedGroups.length > 0
+                      ? namedGroups
+                          .map(g => {
+                            const subVal =
+                              g.subtotal && g.subtotal.hasGrade
+                                ? g.subtotal.gradeformatted
+                                : g.sumGraded !== null && g.gradedCount > 0
+                                ? formatPtBrNumber(g.sumGraded)
+                                : '—';
+                            return `<span class="grade-chip">${escapeHtml(g.groupName)} <strong>${escapeHtml(subVal)}</strong></span>`;
+                          })
+                          .join('')
+                      : `<span style="font-size:0.78rem; color:var(--text-muted);">${fg.totalItemsCount > 0 ? `${fg.gradedCount} de ${fg.totalItemsCount} avaliações` : 'Sem itens cadastrados'}</span>`;
+
+                  return `
+                    <tr class="ledger-row-clickable">
+                      <td>
+                        <button type="button" class="ledger-course-btn" onclick="openCourse(${course.id}, 'grades')">
+                          ${escapeHtml(course.alias)}
+                        </button>
+                        <div class="ledger-meta">${escapeHtml(course.shortname)}</div>
+                      </td>
+                      <td>
+                        <div class="grade-chips-row">${chipsHtml}</div>
+                      </td>
+                      <td class="num">${fg.gradedCount}/${fg.totalItemsCount}</td>
+                      <td class="num">
+                        <span class="grade-value-main ${isOfficial ? '' : isPartial ? 'grade-value-partial' : 'grade-value-empty'}">${escapeHtml(text)}</span>
+                        ${
+                          isOfficial
+                            ? `<span class="grade-tag">Média final Moodle</span>`
+                            : isPartial
+                            ? `<span class="grade-tag">Soma parcial</span>`
+                            : hasAny
+                            ? ''
+                            : `<span class="grade-tag">Aguardando notas</span>`
+                        }
+                      </td>
+                      <td class="num">
+                        <button type="button" class="btn btn-sm" onclick="openCourse(${course.id}, 'grades')">
+                          Ver detalhes
+                        </button>
+                      </td>
+                    </tr>
+                  `;
+                })
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      `
+      }
+    </div>
+  `;
+}
+
+function setBoletimFilter(val) {
+  state.boletimFilter = val;
+  renderCurrentView();
+}
+window.setBoletimFilter = setBoletimFilter;
+
+/* ------------------------- 4. Courses & Content Explorer View ------------------------- */
 
 function renderCoursesView(container) {
   const dash = state.dashboard;
@@ -1122,16 +1390,16 @@ function renderCoursesView(container) {
 
   container.innerHTML = `
     <div class="filter-bar">
-      <button class="filter-pill ${cf === 'active' ? 'active' : ''}" onclick="setCourseFilter('active')">
-        📚 Matérias Ativas (${dash.courses.filter(c => !c.hidden).length})
+      <button type="button" class="filter-pill ${cf === 'active' ? 'active' : ''}" onclick="setCourseFilter('active')">
+        Ativas (${dash.courses.filter(c => !c.hidden).length})
       </button>
-      <button class="filter-pill ${cf === 'favorites' ? 'active' : ''}" onclick="setCourseFilter('favorites')">
-        ⭐ Favoritas (${dash.courses.filter(c => c.isfavourite).length})
+      <button type="button" class="filter-pill ${cf === 'favorites' ? 'active' : ''}" onclick="setCourseFilter('favorites')">
+        Favoritas (${dash.courses.filter(c => c.isfavourite).length})
       </button>
-      <button class="filter-pill ${cf === 'hidden' ? 'active' : ''}" onclick="setCourseFilter('hidden')">
-        📦 Arquivadas / Ocultas (${dash.courses.filter(c => c.hidden).length})
+      <button type="button" class="filter-pill ${cf === 'hidden' ? 'active' : ''}" onclick="setCourseFilter('hidden')">
+        Ocultas (${dash.courses.filter(c => c.hidden).length})
       </button>
-      <button class="filter-pill ${cf === 'all' ? 'active' : ''}" onclick="setCourseFilter('all')">
+      <button type="button" class="filter-pill ${cf === 'all' ? 'active' : ''}" onclick="setCourseFilter('all')">
         Todas (${dash.courses.length})
       </button>
     </div>
@@ -1140,45 +1408,43 @@ function renderCoursesView(container) {
       courses.length === 0
         ? `
       <div class="card-panel empty-state">
-        <div class="empty-state-icon">📚</div>
-        <h3>Nenhuma matéria encontrada neste filtro</h3>
+        <h3>Nenhuma matéria encontrada</h3>
       </div>
     `
         : `
       <div class="courses-grid">
         ${courses
-          .map(
-            c => `
+          .map(c => {
+            const gd = getCourseGradeDisplay(c);
+            return `
           <div class="course-card">
             <div class="course-banner" style="background:${c.color};"></div>
             <div class="course-card-body">
               <div class="course-top-row">
                 <span class="course-code">${escapeHtml(c.shortname)}</span>
                 <div style="display:flex; gap:6px;">
-                  <button class="btn btn-sm" onclick="toggleCoursePref(${c.id}, 'favorite', ${!c.isfavourite})" title="Favoritar matéria">
-                    ${c.isfavourite ? '⭐' : '☆'}
+                  <button type="button" class="btn btn-sm btn-icon" aria-label="${c.isfavourite ? 'Remover dos favoritos' : 'Favoritar matéria'}" onclick="toggleCoursePref(${c.id}, 'favorite', ${!c.isfavourite})" title="Favoritar matéria" style="color:${c.isfavourite ? 'var(--accent-warn)' : 'var(--text-muted)'};">
+                    ${svgIcon('star', 13)}
                   </button>
-                  <button class="btn btn-sm" onclick="toggleCoursePref(${c.id}, 'hidden', ${!c.hidden})" title="Ocultar/Desocultar matéria">
-                    ${c.hidden ? '👁️ Desocultar' : '🙈 Ocultar'}
+                  <button type="button" class="btn btn-sm" onclick="toggleCoursePref(${c.id}, 'hidden', ${!c.hidden})" title="Ocultar ou desocultar matéria">
+                    ${c.hidden ? 'Desocultar' : 'Ocultar'}
                   </button>
                 </div>
               </div>
 
-              <div class="course-title" onclick="openCourse(${c.id})">
+              <button type="button" class="course-title" onclick="openCourse(${c.id})">
                 ${escapeHtml(c.alias)}
-              </div>
+              </button>
 
-              <div style="font-size:0.76rem; color:var(--text-secondary);">
-                📂 ${escapeHtml(c.categoryname || 'Disciplina')}
-              </div>
+              <div class="course-category">${escapeHtml(c.categoryname || 'Disciplina')}</div>
 
               <div class="progress-row">
                 <div class="progress-labels">
-                  <span>Progresso da Matéria</span>
+                  <span>Progresso</span>
                   <strong>${c.progress || 0}%</strong>
                 </div>
                 <div class="progress-track">
-                  <div class="progress-fill" style="width:${c.progress || 0}%; background:${c.color};"></div>
+                  <div class="progress-fill" style="transform:scaleX(${Math.max(0, Math.min(100, c.progress || 0)) / 100}); background:${c.color};"></div>
                 </div>
               </div>
 
@@ -1186,29 +1452,30 @@ function renderCoursesView(container) {
                 ${
                   c.pendingTasksCount > 0
                     ? `<span class="urgency-badge ${c.urgentTasksCount > 0 ? 'urgency-overdue' : 'urgency-this_week'}">
-                        📋 ${c.pendingTasksCount} atividade(s) faltando
+                        ${c.pendingTasksCount} pendência(s)
                        </span>`
-                    : `<span class="urgency-badge urgency-completed">✅ Tudo em dia</span>`
+                    : `<span class="urgency-badge urgency-completed">Em dia</span>`
                 }
                 ${
-                  c.currentGrade
-                    ? `<span class="urgency-badge urgency-completed">🏆 Nota: ${escapeHtml(c.currentGrade)}</span>`
+                  gd.hasAny
+                    ? `<span class="urgency-badge ${gd.isOfficial ? 'urgency-completed' : 'urgency-this_week'}">Nota: ${escapeHtml(gd.text)}</span>`
                     : ''
                 }
               </div>
             </div>
 
             <div class="course-card-footer">
-              <span style="font-size:0.75rem; color:var(--text-secondary);">
-                ${c.completedTasksCount}/${c.totalTasksCount} tarefas concluídas
+              <span class="tabular" style="font-size:0.75rem; color:var(--text-secondary);">
+                ${c.completedTasksCount}/${c.totalTasksCount} tarefas
               </span>
-              <button class="btn btn-primary btn-sm" onclick="openCourse(${c.id})">
-                📂 Acessar Conteúdo →
-              </button>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-sm" onclick="openCourse(${c.id}, 'grades')">Notas</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="openCourse(${c.id}, 'contents')">Conteúdo</button>
+              </div>
             </div>
           </div>
-        `
-          )
+        `;
+          })
           .join('')}
       </div>
     `
@@ -1230,15 +1497,15 @@ async function toggleCoursePref(courseId, field, value) {
     });
     await loadInitialData(false);
   } catch (err) {
-    showToast(err.message, '🚨');
+    showToast(err.message);
   }
 }
 window.toggleCoursePref = toggleCoursePref;
 
-async function openCourse(courseId) {
+async function openCourse(courseId, initialTab = null) {
   if (!courseId) return;
   state.selectedCourseId = Number(courseId);
-  state.courseActiveTab = 'contents';
+  state.courseActiveTab = initialTab || 'contents';
   switchView('course-detail', courseId);
 
   try {
@@ -1248,7 +1515,7 @@ async function openCourse(courseId) {
       renderCurrentView();
     }
   } catch (err) {
-    showToast(`Erro ao carregar conteúdo da matéria: ${err.message}`, '🚨');
+    showToast(`Erro ao carregar matéria: ${err.message}`);
   }
 }
 window.openCourse = openCourse;
@@ -1261,49 +1528,60 @@ function renderCourseDetailView(container) {
   const q = state.searchQuery.trim().toLowerCase();
 
   if (!course) {
-    container.innerHTML = `<div class="card-panel"><button class="btn" onclick="switchView('courses')">← Voltar às Matérias</button></div>`;
+    container.innerHTML = `<div class="card-panel"><button type="button" class="btn" onclick="switchView('courses')">Voltar às matérias</button></div>`;
     return;
   }
 
+  const gradeSummary = resolveGradeSummary(detail?.grades, detail?.gradeSummary, course);
+  const fg = gradeSummary.finalGrade;
+  const headerGradeText = fg.hasOfficialFinal
+    ? `Nota final: ${fg.moodleFormatted}`
+    : fg.accumulatedSum !== null && fg.gradedCount > 0
+    ? `Parcial: ${formatPtBrNumber(fg.accumulatedSum)} pts`
+    : null;
+
   container.innerHTML = `
-    <div class="card-panel" style="border-top: 4px solid ${course.color};">
+    <div class="card-panel" style="border-top: 3px solid ${course.color};">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap;">
         <div>
-          <button class="btn btn-sm" onclick="switchView('courses')" style="margin-bottom:10px;">← Voltar para Minhas Matérias</button>
+          <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" onclick="switchView('courses')">Voltar para matérias</button>
+            <button type="button" class="btn btn-sm" onclick="switchView('boletim')">Ir para boletim</button>
+          </div>
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
             <span class="course-code">${escapeHtml(course.shortname)}</span>
-            <h2 style="font-size:1.3rem; font-weight:800;">${escapeHtml(course.alias)}</h2>
+            <h2 style="font-size:1.22rem; font-weight:700;">${escapeHtml(course.alias)}</h2>
           </div>
         </div>
-        <div style="display:flex; gap:10px; align-items:center;">
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
           ${
-            course.currentGrade
-              ? `<div class="urgency-badge urgency-completed" style="font-size:0.85rem; padding:6px 12px;">🏆 Nota Atual: ${escapeHtml(course.currentGrade)}</div>`
+            headerGradeText
+              ? `<div class="urgency-badge ${fg.hasOfficialFinal ? 'urgency-completed' : 'urgency-this_week'}" style="font-size:0.82rem; padding:6px 11px;">${escapeHtml(headerGradeText)}</div>`
               : ''
           }
           <a href="${escapeHtml(state.dashboard.siteInfo?.siteurl || '#')}/course/view.php?id=${course.id}" target="_blank" rel="noopener" class="btn btn-sm">
-            ↗ Abrir Curso no Moodle
+            Abrir no Moodle ${svgIcon('external', 12)}
           </a>
         </div>
       </div>
 
-      <div class="filter-bar" style="margin-top:18px; margin-bottom:0; justify-content:space-between;">
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="filter-pill ${state.courseActiveTab === 'contents' ? 'active' : ''}" onclick="setCourseTab('contents')">
-            🎯 Conteúdos Importantes
+      <div class="filter-bar" style="margin-top:16px; margin-bottom:0; justify-content:space-between;">
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="filter-pill ${state.courseActiveTab === 'contents' ? 'active' : ''}" onclick="setCourseTab('contents')">
+            Conteúdos
           </button>
-          <button class="filter-pill ${state.courseActiveTab === 'tasks' ? 'active' : ''}" onclick="setCourseTab('tasks')">
-            ✅ Tarefas da Matéria (${courseTasks.filter(t => !t.completed).length} pendentes / ${courseTasks.length} total)
+          <button type="button" class="filter-pill ${state.courseActiveTab === 'tasks' ? 'active' : ''}" onclick="setCourseTab('tasks')">
+            Tarefas (${courseTasks.filter(t => !t.completed).length} pend. / ${courseTasks.length})
           </button>
-          <button class="filter-pill ${state.courseActiveTab === 'grades' ? 'active' : ''}" onclick="setCourseTab('grades')">
-            🏆 Quadro de Notas (${detail?.grades?.length || 0})
+          <button type="button" class="filter-pill ${state.courseActiveTab === 'grades' ? 'active' : ''}" onclick="setCourseTab('grades')">
+            Boletim da matéria (${fg.gradedCount}/${fg.totalItemsCount})
           </button>
         </div>
 
         ${
           state.courseActiveTab === 'contents'
-            ? `<button class="btn btn-sm ${state.courseFocusOnly ? 'btn-emerald' : ''}" onclick="toggleCourseFocusOnly()">
-                ${state.courseFocusOnly ? '🎯 Modo Foco: Somente Importante' : '👁️ Mostrando Tudo'}
+            ? `<button type="button" class="btn btn-sm ${state.courseFocusOnly ? 'btn-emerald' : ''}" onclick="toggleCourseFocusOnly()">
+                ${state.courseFocusOnly ? 'Modo foco: importante' : 'Mostrando tudo'}
                </button>`
             : ''
         }
@@ -1311,8 +1589,10 @@ function renderCourseDetailView(container) {
     </div>
 
     ${
-      !detail
-        ? `<div class="card-panel empty-state"><div class="empty-state-icon">⏳</div><h3>Carregando conteúdos, PDFs e módulos do Moodle...</h3></div>`
+      state.courseActiveTab === 'grades'
+        ? renderCourseGradesHtml(detail?.grades || [], gradeSummary, course)
+        : !detail
+        ? `<div class="card-panel empty-state"><h3>Carregando conteúdos do Moodle...</h3></div>`
         : state.courseActiveTab === 'tasks'
         ? `<div class="card-panel">
             ${
@@ -1321,8 +1601,6 @@ function renderCourseDetailView(container) {
                 : `<div class="task-list">${courseTasks.map(t => renderTaskCardHtml(t)).join('')}</div>`
             }
            </div>`
-        : state.courseActiveTab === 'grades'
-        ? renderCourseGradesHtml(detail.grades || [])
         : renderCourseSectionsHtml(detail.sections || [], q, courseTasks)
     }
   `;
@@ -1368,17 +1646,17 @@ function renderCourseSectionsHtml(sections, q, courseTasks = []) {
 
   const focusBannerHtml = `
     <div class="focus-banner">
-      <div style="font-size:0.84rem;">
+      <div style="font-size:0.82rem; color:var(--text-secondary);">
         ${
           focusOnly
-            ? `🎯 <strong>Modo Foco Ativo:</strong> Mostrando apenas pendências, avaliações, materiais/PDFs essenciais e avisos.${
-                hiddenCount > 0 ? ` <span style="color:var(--text-secondary);">(${hiddenCount} item(ns) secundário(s)/rótulo(s) ocultado(s))</span>` : ''
+            ? `<strong style="color:var(--text-primary);">Modo foco ativo.</strong> Exibindo pendências, avaliações, materiais e avisos.${
+                hiddenCount > 0 ? ` (${hiddenCount} secundário(s) oculto(s))` : ''
               }`
-            : `👁️ <strong>Visão Completa:</strong> Exibindo todos os ${totalModules} módulos cadastrados no Moodle desta matéria.`
+            : `<strong style="color:var(--text-primary);">Visão completa.</strong> Exibindo todos os ${totalModules} módulos da matéria.`
         }
       </div>
-      <button class="btn btn-sm" onclick="toggleCourseFocusOnly()">
-        ${focusOnly ? '👁️ Mostrar Todos os Itens' : '🎯 Voltar para Somente Importante'}
+      <button type="button" class="btn btn-sm" onclick="toggleCourseFocusOnly()">
+        ${focusOnly ? 'Mostrar tudo' : 'Somente importante'}
       </button>
     </div>
   `;
@@ -1386,11 +1664,11 @@ function renderCourseSectionsHtml(sections, q, courseTasks = []) {
   const pendingHighlightHtml =
     pendingCourseTasks.length > 0
       ? `
-      <div class="card-panel" style="border-left:4px solid #f43f5e; margin-bottom:18px;">
-        <div class="panel-header" style="margin-bottom:12px;">
+      <div class="card-panel" style="border-left:3px solid var(--accent-danger); margin-bottom:16px;">
+        <div class="panel-header" style="margin-bottom:10px;">
           <div>
-            <div class="panel-title">🚨 Prioridade Máxima — O Que Falta Entregar Nesta Matéria (${pendingCourseTasks.length})</div>
-            <div class="panel-subtitle">Responda diretamente por aqui ou baixe os roteiros</div>
+            <div class="panel-title">Pendências desta matéria (${pendingCourseTasks.length})</div>
+            <div class="panel-subtitle">Atividades aguardando entrega</div>
           </div>
         </div>
         <div class="task-list">
@@ -1401,7 +1679,7 @@ function renderCourseSectionsHtml(sections, q, courseTasks = []) {
       : '';
 
   if (filteredSections.length === 0) {
-    return `${focusBannerHtml}${pendingHighlightHtml}<div class="card-panel empty-state"><h3>Nenhum módulo importante pendente encontrado neste filtro.</h3></div>`;
+    return `${focusBannerHtml}${pendingHighlightHtml}<div class="card-panel empty-state"><h3>Nenhum módulo encontrado neste filtro.</h3></div>`;
   }
 
   return `${focusBannerHtml}${pendingHighlightHtml}` + filteredSections
@@ -1409,8 +1687,8 @@ function renderCourseSectionsHtml(sections, q, courseTasks = []) {
       sec => `
     <div class="section-card">
       <div class="section-header">
-        <h3>📂 ${escapeHtml(sec.name || `Seção ${sec.section}`)}</h3>
-        <span class="nav-badge">${(sec.modules || []).length} item(ns)</span>
+        <h3>${escapeHtml(sec.name || `Seção ${sec.section}`)}</h3>
+        <span class="nav-badge">${(sec.modules || []).length}</span>
       </div>
       <div class="section-body">
         ${!focusOnly && sec.summaryText ? `<div class="section-summary">${escapeHtml(sec.summaryText)}</div>` : ''}
@@ -1419,64 +1697,62 @@ function renderCourseSectionsHtml(sections, q, courseTasks = []) {
           .map(
             mod => `
           <div class="module-item">
-            <div style="display:flex; align-items:flex-start; gap:12px; flex:1; min-width:0;">
-              <div style="flex:1; min-width:0;">
-                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:3px;">
-                  <span style="font-size:1.05rem;">${getModIcon(mod.modname)}</span>
-                  <strong style="font-size:0.93rem; ${mod.completed ? 'text-decoration:line-through; color:var(--text-secondary);' : ''}">
-                    ${escapeHtml(mod.name)}
-                  </strong>
-                  <span class="course-code" style="font-size:0.68rem;">${escapeHtml(mod.modplural || mod.modname)}</span>
-                  ${
-                    mod.importanceCategory === 'pending_task' && !mod.completed
-                      ? `<span class="urgency-badge urgency-overdue">Pendente</span>`
-                      : ''
-                  }
-                </div>
-
+            <div style="flex:1; min-width:0;">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:2px;">
+                <span style="color:var(--text-muted); display:inline-flex;">${getModIcon(mod.modname)}</span>
+                <strong style="font-size:0.9rem; ${mod.completed ? 'text-decoration:line-through; color:var(--text-secondary);' : ''}">
+                  ${escapeHtml(mod.name)}
+                </strong>
+                <span class="course-code" style="font-size:0.68rem;">${escapeHtml(mod.modplural || mod.modname)}</span>
                 ${
-                  mod.description
-                    ? `<div style="font-size:0.81rem; color:var(--text-secondary); margin-top:4px;">${mod.description}</div>`
-                    : ''
-                }
-
-                ${
-                  mod.contents && mod.contents.length > 0
-                    ? `<div class="file-attachment-list">
-                        ${mod.contents
-                          .filter(c => c.filename)
-                          .map(
-                            c => `
-                          <button class="file-chip" onclick="previewOrDownloadFile('${escapeHtml(c.fileurl || '')}', '${escapeHtml(c.filename)}', '${escapeHtml(c.mimetype || '')}')">
-                            📄 ${escapeHtml(c.filename)}
-                            ${c.filesize ? `<span style="color:var(--text-muted);">(${formatFileSize(c.filesize)})</span>` : ''}
-                          </button>
-                        `
-                          )
-                          .join('')}
-                       </div>`
+                  mod.importanceCategory === 'pending_task' && !mod.completed
+                    ? `<span class="urgency-badge urgency-overdue">Pendente</span>`
                     : ''
                 }
               </div>
+
+              ${
+                mod.description
+                  ? `<div style="font-size:0.8rem; color:var(--text-secondary); margin-top:4px;">${mod.description}</div>`
+                  : ''
+              }
+
+              ${
+                mod.contents && mod.contents.length > 0
+                  ? `<div class="file-attachment-list">
+                      ${mod.contents
+                        .filter(c => c.filename)
+                        .map(
+                          c => `
+                        <button type="button" class="file-chip" onclick="previewOrDownloadFile('${escapeHtml(c.fileurl || '')}', '${escapeHtml(c.filename)}', '${escapeHtml(c.mimetype || '')}')">
+                          ${svgIcon('resource', 12)} ${escapeHtml(c.filename)}
+                          ${c.filesize ? `<span style="color:var(--text-muted);">(${formatFileSize(c.filesize)})</span>` : ''}
+                        </button>
+                      `
+                        )
+                        .join('')}
+                     </div>`
+                  : ''
+              }
             </div>
 
             <div style="display:flex; gap:6px; flex-shrink:0; flex-wrap:wrap;">
-              <button class="btn btn-sm" onclick="toggleTaskHidden('${escapeHtml(mod.taskKey || `module-${mod.id}`)}', true)" title="Ocultar este módulo">
-                🙈 Ocultar
+              <button type="button" class="btn btn-sm" onclick="toggleTaskHidden('${escapeHtml(mod.taskKey || `module-${mod.id}`)}', true)" title="Ocultar este módulo">
+                Ocultar
               </button>
               ${
                 mod.pageHtml
-                  ? `<button class="btn btn-sm btn-cyan" onclick="openPageContentModal('${escapeHtml(mod.name)}', ${mod.id})">📖 Ler Página</button>`
+                  ? `<button type="button" class="btn btn-sm" onclick="openPageContentModal('${escapeHtml(mod.name)}', ${mod.id})">Ler página</button>`
                   : ''
               }
               ${
                 mod.modname === 'forum' && mod.forumId
-                  ? `<button class="btn btn-sm btn-cyan" onclick="openForumDiscussionsModal('${escapeHtml(mod.name)}', ${mod.forumId})">💬 Ver Avisos</button>`
+                  ? `<button type="button" class="btn btn-sm" onclick="openForumDiscussionsModal('${escapeHtml(mod.name)}', ${mod.forumId})">Ver avisos</button>`
                   : ''
               }
               ${
                 mod.url
-                  ? `<a href="${escapeHtml(mod.url)}" target="_blank" rel="noopener" class="btn btn-sm">↗ Abrir</a>`
+                  ? `<a href="${escapeHtml(mod.url)}" target="_blank" rel="noopener" class="btn btn-sm">Abrir ${svgIcon('external', 12)}</a>`
                   : ''
               }
             </div>
@@ -1491,48 +1767,161 @@ function renderCourseSectionsHtml(sections, q, courseTasks = []) {
     .join('');
 }
 
-function renderCourseGradesHtml(grades) {
-  if (!grades || grades.length === 0) {
+function renderCourseGradesHtml(rawGrades, gradeSummary, course) {
+  const gs = resolveGradeSummary(rawGrades, gradeSummary, course);
+  const groups = gs.groups || [];
+  const fg = gs.finalGrade;
+
+  if (groups.length === 0 && !fg.hasOfficialFinal) {
     return `
       <div class="card-panel empty-state">
-        <div class="empty-state-icon">🏆</div>
-        <h3>Nenhuma nota lançada no boletim desta matéria ainda</h3>
+        <h3>Nenhuma nota lançada nesta matéria ainda</h3>
+        <p>Quando o professor publicar notas no Moodle, cada avaliação aparecerá separada aqui.</p>
       </div>
     `;
+  }
+
+  const showGroupHeaders = groups.length > 1 || (groups.length === 1 && groups[0].categoryId !== null);
+
+  const tableRowsHtml = groups
+    .map(g => {
+      const headerRow = showGroupHeaders
+        ? `
+          <tr class="grade-group-header">
+            <td colspan="5">${escapeHtml(g.groupName)} <span class="tabular" style="color:var(--text-muted); font-weight:400; margin-left:6px;">(${g.gradedCount}/${g.totalCount})</span></td>
+          </tr>
+        `
+        : '';
+
+      const itemRows = (g.items || [])
+        .map(item => {
+          const gradeVal = item.hasGrade ? item.gradeformatted : '—';
+          const rangeText =
+            item.grademax !== null && item.grademax !== undefined
+              ? `${item.grademin ?? 0} – ${item.grademax}`
+              : '—';
+          const pctText = item.percentageformatted && item.percentageformatted !== '-' ? item.percentageformatted : '—';
+          const feedbackText = item.feedback ? escapeHtml(item.feedback) : '—';
+
+          return `
+            <tr>
+              <td>
+                <div style="font-weight:500;">${escapeHtml(item.itemname)}</div>
+                <div class="grade-item-type">${escapeHtml(getModTypeLabel(item.itemmodule, item.itemtype))}</div>
+              </td>
+              <td class="num">
+                <span class="${item.hasGrade ? 'grade-value-main' : 'grade-value-empty'}" style="font-size:0.88rem;">${escapeHtml(gradeVal)}</span>
+              </td>
+              <td class="num" style="color:var(--text-secondary);">${escapeHtml(rangeText)}</td>
+              <td class="num" style="color:var(--text-secondary);">${escapeHtml(pctText)}</td>
+              <td style="color:var(--text-secondary); font-size:0.8rem;">${feedbackText}</td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      const hasCatSubtotal = g.subtotal && g.subtotal.hasGrade;
+      const computedSubtotal = !hasCatSubtotal && g.sumGraded !== null && g.gradedCount > 0 ? formatPtBrNumber(g.sumGraded) : null;
+      const subtotalRow = showGroupHeaders
+        ? `
+          <tr class="grade-group-subtotal">
+            <td>Subtotal ${escapeHtml(g.groupName)}</td>
+            <td class="num">${escapeHtml(hasCatSubtotal ? g.subtotal.gradeformatted : computedSubtotal ? `${computedSubtotal} pts` : '—')}</td>
+            <td class="num">${
+              g.subtotal && g.subtotal.grademax !== null && g.subtotal.grademax !== undefined
+                ? escapeHtml(`${g.subtotal.grademin ?? 0} – ${g.subtotal.grademax}`)
+                : '—'
+            }</td>
+            <td class="num">${
+              hasCatSubtotal && g.subtotal.percentageformatted && g.subtotal.percentageformatted !== '-'
+                ? escapeHtml(g.subtotal.percentageformatted)
+                : '—'
+            }</td>
+            <td style="font-weight:400; color:var(--text-muted); font-size:0.74rem;">
+              ${hasCatSubtotal ? 'Total da etapa (Moodle)' : computedSubtotal ? 'Soma das notas lançadas na etapa' : 'Aguardando notas'}
+            </td>
+          </tr>
+        `
+        : '';
+
+      return headerRow + itemRows + subtotalRow;
+    })
+    .join('');
+
+  const subtotalSummaryParts = groups
+    .filter(g => g.categoryId !== null && g.groupName)
+    .map(g => {
+      const val =
+        g.subtotal && g.subtotal.hasGrade
+          ? g.subtotal.gradeformatted
+          : g.sumGraded !== null && g.gradedCount > 0
+          ? formatPtBrNumber(g.sumGraded)
+          : null;
+      return val ? `${g.groupName}: ${val}` : null;
+    })
+    .filter(Boolean);
+
+  const isPartial = !fg.hasOfficialFinal && fg.accumulatedSum !== null && fg.gradedCount > 0;
+  const finalScoreText = fg.hasOfficialFinal
+    ? fg.moodleFormatted
+    : isPartial
+    ? `${formatPtBrNumber(fg.accumulatedSum)} pts`
+    : '—';
+
+  const finalStatusParts = [];
+  if (fg.hasOfficialFinal) {
+    finalStatusParts.push('Média final oficial do Moodle');
+    if (fg.percentageformatted && fg.percentageformatted !== '-') {
+      finalStatusParts.push(fg.percentageformatted);
+    }
+    if (fg.grademax !== null && fg.grademax !== undefined) {
+      finalStatusParts.push(`escala ${fg.grademin ?? 0}–${fg.grademax}`);
+    }
+  } else if (isPartial) {
+    finalStatusParts.push('Soma parcial (média final ainda não fechada no Moodle)');
+  } else {
+    finalStatusParts.push('Aguardando lançamento de notas');
   }
 
   return `
     <div class="card-panel">
       <div class="panel-header">
-        <div class="panel-title">🏆 Boletim de Notas da Matéria (Moodle Gradebook)</div>
+        <div>
+          <div class="panel-title">Notas separadas por avaliação</div>
+          <div class="panel-subtitle">${fg.gradedCount} de ${fg.totalItemsCount} avaliação(ões) com nota lançada</div>
+        </div>
       </div>
-      <div style="overflow-x:auto;">
-        <table style="width:100%; border-collapse:collapse; font-size:0.86rem;">
+
+      <div class="table-scroll">
+        <table class="ledger-table">
           <thead>
-            <tr style="border-bottom:1px solid var(--border-subtle); text-align:left; color:var(--text-secondary);">
-              <th style="padding:10px;">Avaliação / Item</th>
-              <th style="padding:10px;">Nota Obtida</th>
-              <th style="padding:10px;">Intervalo</th>
-              <th style="padding:10px;">Porcentagem</th>
-              <th style="padding:10px;">Feedback do Professor</th>
+            <tr>
+              <th>Avaliação / Item</th>
+              <th class="num">Nota</th>
+              <th class="num">Intervalo</th>
+              <th class="num">Porcentagem</th>
+              <th>Feedback</th>
             </tr>
           </thead>
           <tbody>
-            ${grades
-              .map(
-                g => `
-              <tr style="border-bottom:1px solid var(--border-subtle);">
-                <td style="padding:12px 10px; font-weight:600;">${escapeHtml(g.itemname)}</td>
-                <td style="padding:12px 10px; font-weight:700; color:#34d399;">${escapeHtml(g.gradeformatted)}</td>
-                <td style="padding:12px 10px; color:var(--text-secondary);">${g.grademin ?? 0} – ${g.grademax ?? 10}</td>
-                <td style="padding:12px 10px;">${escapeHtml(g.percentageformatted)}</td>
-                <td style="padding:12px 10px; color:var(--text-secondary);">${escapeHtml(g.feedback || '-')}</td>
-              </tr>
-            `
-              )
-              .join('')}
+            ${tableRowsHtml}
           </tbody>
         </table>
+      </div>
+
+      <div class="grade-final-bar ${isPartial ? 'is-partial' : ''}">
+        <div>
+          <div class="grade-final-label">${escapeHtml(fg.label || 'Nota Final')}</div>
+          <div class="grade-final-breakdown">
+            ${fg.gradedCount} de ${fg.totalItemsCount} avaliações lançadas${
+              subtotalSummaryParts.length > 0 ? ` — ${escapeHtml(subtotalSummaryParts.join(' · '))}` : ''
+            }
+          </div>
+        </div>
+        <div class="grade-final-score-wrap">
+          <div class="grade-final-score">${escapeHtml(finalScoreText)}</div>
+          <div class="grade-final-status">${escapeHtml(finalStatusParts.join(' · '))}</div>
+        </div>
       </div>
     </div>
   `;
@@ -1545,16 +1934,15 @@ function previewOrDownloadFile(fileurl, filename, mimetype) {
   const viewerBody = document.getElementById('viewer-body');
   const extBtn = document.getElementById('viewer-external-btn');
 
-  viewerTitle.textContent = `📄 ${filename}`;
+  viewerTitle.textContent = filename;
 
   if (!fileurl || fileurl.startsWith('#demo')) {
     extBtn.style.display = 'none';
     viewerBody.innerHTML = `
-      <div style="padding:32px; text-align:center;">
-        <div style="font-size:3rem; margin-bottom:12px;">📑</div>
-        <h3>Pré-visualização de Arquivo (${escapeHtml(filename)})</h3>
-        <p style="color:var(--text-secondary); margin-top:8px; max-width:520px; margin-inline:auto;">
-          No modo conectado ao Moodle da sua faculdade, este visualizador abre o PDF, imagem ou slide diretamente dentro da Dashboard usando seu Token da API Mobile (ou faz o download direto).
+      <div style="padding:36px; text-align:center;">
+        <h3 style="margin-bottom:8px;">Pré-visualização (${escapeHtml(filename)})</h3>
+        <p style="color:var(--text-secondary); max-width:520px; margin-inline:auto;">
+          No modo conectado ao Moodle, este visualizador abre o PDF, imagem ou slide diretamente usando seu token da API Mobile.
         </p>
       </div>
     `;
@@ -1566,27 +1954,26 @@ function previewOrDownloadFile(fileurl, filename, mimetype) {
   const proxyDownloadUrl = `/api/file-proxy?url=${encodeURIComponent(fileurl)}&filename=${encodeURIComponent(filename)}&download=1`;
 
   extBtn.href = proxyDownloadUrl;
-  extBtn.textContent = '⬇ Baixar Arquivo';
+  extBtn.innerHTML = `${svgIcon('download', 13)} Baixar arquivo`;
   extBtn.style.display = 'inline-flex';
 
   const isPdf = /pdf/i.test(mimetype) || /\.pdf$/i.test(filename);
   const isImage = /image/i.test(mimetype) || /\.(png|jpe?g|gif|webp|svg)$/i.test(filename);
 
   if (isPdf) {
-    viewerBody.innerHTML = `<iframe src="${proxyInlineUrl}" style="width:100%; height:100%; border:none; flex:1;"></iframe>`;
+    viewerBody.innerHTML = `<iframe src="${proxyInlineUrl}" title="${escapeHtml(filename)}" style="width:100%; height:100%; border:none; flex:1;"></iframe>`;
   } else if (isImage) {
     viewerBody.innerHTML = `
       <div style="padding:20px; display:flex; align-items:center; justify-content:center; flex:1; overflow:auto;">
-        <img src="${proxyInlineUrl}" alt="${escapeHtml(filename)}" style="max-width:100%; max-height:75vh; border-radius:12px;" />
+        <img src="${proxyInlineUrl}" alt="${escapeHtml(filename)}" style="max-width:100%; max-height:75vh; border-radius:8px;" />
       </div>
     `;
   } else {
     viewerBody.innerHTML = `
       <div style="padding:40px; text-align:center;">
-        <div style="font-size:3rem; margin-bottom:12px;">📦</div>
-        <h3>${escapeHtml(filename)}</h3>
-        <p style="color:var(--text-secondary); margin:10px 0 20px;">Clique no botão abaixo para baixar o arquivo autenticado com seu token do Moodle.</p>
-        <a href="${proxyDownloadUrl}" class="btn btn-primary">⬇ Baixar ${escapeHtml(filename)}</a>
+        <h3 style="margin-bottom:8px;">${escapeHtml(filename)}</h3>
+        <p style="color:var(--text-secondary); margin-bottom:20px;">Baixe o arquivo autenticado com seu token do Moodle.</p>
+        <a href="${proxyDownloadUrl}" class="btn btn-primary">${svgIcon('download', 13)} Baixar ${escapeHtml(filename)}</a>
       </div>
     `;
   }
@@ -1605,7 +1992,7 @@ function openPageContentModal(title, cmid) {
       break;
     }
   }
-  document.getElementById('viewer-title').textContent = `📖 ${title}`;
+  document.getElementById('viewer-title').textContent = title;
   document.getElementById('viewer-external-btn').style.display = 'none';
   document.getElementById('viewer-body').innerHTML = `
     <div style="padding:24px; line-height:1.7; font-size:0.95rem;">
@@ -1617,28 +2004,28 @@ function openPageContentModal(title, cmid) {
 window.openPageContentModal = openPageContentModal;
 
 async function openForumDiscussionsModal(title, forumId) {
-  document.getElementById('viewer-title').textContent = `💬 ${title}`;
+  document.getElementById('viewer-title').textContent = title;
   document.getElementById('viewer-external-btn').style.display = 'none';
   const body = document.getElementById('viewer-body');
-  body.innerHTML = `<div style="padding:30px; text-align:center;">⏳ Carregando tópicos e avisos do fórum...</div>`;
+  body.innerHTML = `<div style="padding:30px; text-align:center;">Carregando tópicos do fórum...</div>`;
   openModal('modal-viewer');
 
   try {
     const res = await apiFetch(`/api/forum/${forumId}`);
     const discussions = res.discussions || [];
     if (discussions.length === 0) {
-      body.innerHTML = `<div style="padding:30px; text-align:center;">Nenhum tópico publicado neste fórum ainda.</div>`;
+      body.innerHTML = `<div style="padding:30px; text-align:center;">Nenhum tópico publicado neste fórum.</div>`;
       return;
     }
     body.innerHTML = `
-      <div style="padding:20px; display:flex; flex-direction:column; gap:14px;">
+      <div style="padding:20px; display:flex; flex-direction:column; gap:12px;">
         ${discussions
           .map(
             d => `
-          <div style="background:var(--bg-elevated); border:1px solid var(--border-subtle); border-radius:12px; padding:16px;">
+          <div style="background:var(--bg-elevated); border:1px solid var(--border-subtle); border-radius:8px; padding:16px;">
             <div style="display:flex; justify-content:space-between; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
-              <strong style="font-size:1rem; color:var(--text-primary);">${escapeHtml(d.name)}</strong>
-              <span style="font-size:0.76rem; color:var(--text-secondary);">Por ${escapeHtml(d.userfullname)} • ${formatDateTime(d.timemodified)}</span>
+              <strong style="font-size:0.96rem; color:var(--text-primary);">${escapeHtml(d.name)}</strong>
+              <span class="tabular" style="font-size:0.75rem; color:var(--text-secondary);">Por ${escapeHtml(d.userfullname)}, ${formatDateTime(d.timemodified)}</span>
             </div>
             <div style="font-size:0.88rem; line-height:1.6;">${d.message}</div>
           </div>
@@ -1648,12 +2035,12 @@ async function openForumDiscussionsModal(title, forumId) {
       </div>
     `;
   } catch (err) {
-    body.innerHTML = `<div style="padding:30px; text-align:center; color:#fb7185;">Erro ao carregar fórum: ${escapeHtml(err.message)}</div>`;
+    body.innerHTML = `<div style="padding:30px; text-align:center; color:var(--accent-danger);">Erro ao carregar fórum: ${escapeHtml(err.message)}</div>`;
   }
 }
 window.openForumDiscussionsModal = openForumDiscussionsModal;
 
-/* ------------------------- 4. Calendar View ------------------------- */
+/* ------------------------- 5. Calendar View ------------------------- */
 
 function buildCalendarEvents(tasks) {
   const nowSec = Math.floor(Date.now() / 1000);
@@ -1670,10 +2057,9 @@ function buildCalendarEvents(tasks) {
         timestamp: ts,
         colorClass: isPast ? 'cal-dot-past' : 'cal-dot-start',
         badgeText: isPast
-          ? `⚫ INICIOU EM ${formatDateTime(ts)}`
-          : `🟢 VAI INICIAR EM ${formatDateTime(ts)}`,
-        cellPrefix: isPast ? '⚫ Iniciou' : '🟢 Abre',
-        shortPrefix: isPast ? '⚫' : '🟢',
+          ? `Iniciou em ${formatDateTime(ts)}`
+          : `Inicia em ${formatDateTime(ts)}`,
+        cellPrefix: isPast ? 'Iniciou' : 'Abre',
         task: t
       });
     }
@@ -1688,10 +2074,9 @@ function buildCalendarEvents(tasks) {
         timestamp: ts,
         colorClass: isPast ? 'cal-dot-past' : 'cal-dot-due',
         badgeText: isPast
-          ? `⚫ ACABOU EM ${formatDateTime(ts)}`
-          : `🔴 VAI ACABAR EM ${formatDateTime(ts)}`,
-        cellPrefix: isPast ? '⚫ Acabou' : '🔴 Acaba',
-        shortPrefix: isPast ? '⚫' : '🔴',
+          ? `Encerrou em ${formatDateTime(ts)}`
+          : `Prazo em ${formatDateTime(ts)}`,
+        cellPrefix: isPast ? 'Fim' : 'Prazo',
         task: t
       });
     }
@@ -1720,43 +2105,38 @@ function formatCalendarCountdown(unixSec, kind, isPast) {
   const span = days >= 1 ? `${days}d ${hours}h` : hours >= 1 ? `${hours}h ${mins}min` : `${mins} min`;
 
   if (isPast) {
-    return kind === 'start' ? `Iniciou há ${span}` : `Acabou há ${span}`;
+    return kind === 'start' ? `Iniciou há ${span}` : `Encerrou há ${span}`;
   }
   return kind === 'start' ? `Inicia em ${span}` : `Restam ${span}`;
 }
 
 function renderCalendarEventCardHtml(ev) {
   const t = ev.task;
-  const badgeStyle = ev.isPast
-    ? 'background:#000000; color:#71717a; border:1px solid #27272a;'
-    : ev.kind === 'start'
-    ? 'background:#16a34a; color:#ffffff; border:1px solid #22c55e;'
-    : 'background:#dc2626; color:#ffffff; border:1px solid #ef4444;';
-
-  const borderLeftColor = ev.isPast ? '#27272a' : ev.kind === 'start' ? '#22c55e' : '#ef4444';
+  const badgeClass = ev.isPast ? 'urgency-its_over' : ev.kind === 'start' ? 'urgency-completed' : 'urgency-overdue';
+  const borderLeftColor = ev.isPast ? 'var(--border-strong)' : ev.kind === 'start' ? 'var(--accent-ok)' : 'var(--accent-danger)';
   const countdownText = formatCalendarCountdown(ev.timestamp, ev.kind, ev.isPast);
-  const startFormatted = t.openDate ? formatDateTime(t.openDate) : 'Não informado pelo Moodle';
-  const dueFormatted = t.dueDate ? formatDateTime(t.dueDate) : 'Sem prazo definido';
+  const startFormatted = t.openDate ? formatDateTime(t.openDate) : 'Não informado';
+  const dueFormatted = t.dueDate ? formatDateTime(t.dueDate) : 'Sem prazo';
 
   return `
-    <div class="task-card ${ev.isPast ? 'completed' : ''}" style="border-left: 4px solid ${borderLeftColor};">
+    <div class="task-card ${ev.isPast ? 'completed' : ''}" style="border-left-color:${borderLeftColor};">
       <div class="task-body">
         <div class="task-meta-top">
-          <span class="urgency-badge" style="${badgeStyle}">${ev.badgeText}</span>
-          <span class="course-chip" onclick="openCourse(${t.courseId})">${escapeHtml(t.courseShortname || t.courseAlias)}</span>
+          <span class="urgency-badge ${badgeClass}">${escapeHtml(ev.badgeText)}</span>
+          <button type="button" class="course-chip" onclick="openCourse(${t.courseId})">${escapeHtml(t.courseShortname || t.courseAlias)}</button>
         </div>
-        <div class="task-title">${getModIcon(t.type)} ${escapeHtml(t.title)}</div>
-        <div class="task-footer-meta" style="margin-top:6px;">
-          <span>⏱️ <strong>${escapeHtml(countdownText)}</strong></span>
-          <span>🟢 Início original: <strong>${escapeHtml(startFormatted)}</strong></span>
-          <span>${ev.isPast ? '⚫' : '🔴'} Término / Prazo: <strong>${escapeHtml(dueFormatted)}</strong></span>
-          ${t.completed ? `<span style="color:var(--matrix-green);">✅ Concluída</span>` : ''}
+        <div class="task-title">${escapeHtml(t.title)}</div>
+        <div class="task-footer-meta" style="margin-top:4px;">
+          <span><strong>${escapeHtml(countdownText)}</strong></span>
+          <span>Início: <strong>${escapeHtml(startFormatted)}</strong></span>
+          <span>Término: <strong>${escapeHtml(dueFormatted)}</strong></span>
+          ${t.completed ? `<span style="color:var(--accent-ok);">Concluída</span>` : ''}
         </div>
       </div>
       <div class="task-actions">
         ${
           t.url
-            ? `<a href="${escapeHtml(t.url)}" target="_blank" rel="noopener" class="btn btn-sm">↗ Moodle</a>`
+            ? `<a href="${escapeHtml(t.url)}" target="_blank" rel="noopener" class="btn btn-sm">Moodle ${svgIcon('external', 12)}</a>`
             : ''
         }
       </div>
@@ -1799,7 +2179,7 @@ function renderCalendarView(container) {
 
   const dayCells = [];
   for (let i = 0; i < firstDayOfWeek; i++) {
-    dayCells.push(`<div class="cal-day other-month"></div>`);
+    dayCells.push(`<div class="cal-day other-month" aria-hidden="true"></div>`);
   }
   for (let day = 1; day <= daysInMonth; day++) {
     const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -1808,7 +2188,7 @@ function renderCalendarView(container) {
     const isSelected = key === selectedKey;
 
     dayCells.push(`
-      <div class="cal-day ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}" onclick="selectCalendarDay('${key}')">
+      <button type="button" class="cal-day ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}" onclick="selectCalendarDay('${key}')" aria-label="Dia ${day}, ${dayEvents.length} evento(s)">
         <div class="cal-day-top">
           <span class="cal-day-num">${day}</span>
           ${dayEvents.length > 0 ? `<span class="cal-day-count">${dayEvents.length}</span>` : ''}
@@ -1817,14 +2197,14 @@ function renderCalendarView(container) {
           .slice(0, 3)
           .map(
             ev => `
-          <div class="cal-dot-item ${ev.colorClass}" title="${escapeHtml(ev.badgeText)} — ${escapeHtml(ev.task.title)} (${formatCalendarCountdown(ev.timestamp, ev.kind, ev.isPast)})">
-            ${ev.cellPrefix} ${formatTimeOnly(ev.timestamp)} • ${escapeHtml(ev.task.title)}
-          </div>
+          <span class="cal-dot-item ${ev.colorClass}" title="${escapeHtml(ev.badgeText)} - ${escapeHtml(ev.task.title)}">
+            ${escapeHtml(ev.cellPrefix)} ${formatTimeOnly(ev.timestamp)} ${escapeHtml(ev.task.title)}
+          </span>
         `
           )
           .join('')}
-        ${dayEvents.length > 3 ? `<div style="font-family:var(--font-mono); font-size:0.62rem; color:var(--text-secondary);">+${dayEvents.length - 3} evento(s)</div>` : ''}
-      </div>
+        ${dayEvents.length > 3 ? `<span style="font-family:var(--font-mono); font-size:0.62rem; color:var(--text-muted);">+${dayEvents.length - 3}</span>` : ''}
+      </button>
     `);
   }
 
@@ -1832,18 +2212,18 @@ function renderCalendarView(container) {
     <div class="calendar-layout">
       <div class="card-panel">
         <div class="panel-header">
-          <div class="panel-title" style="text-transform:capitalize;">📅 ${escapeHtml(monthName)}</div>
-          <div style="display:flex; gap:8px;">
-            <button class="btn btn-sm" onclick="changeCalendarMonth(-1)">◀ Anterior</button>
-            <button class="btn btn-sm btn-primary" onclick="changeCalendarMonth(0)">Hoje</button>
-            <button class="btn btn-sm" onclick="changeCalendarMonth(1)">Próximo ▶</button>
+          <div class="panel-title" style="text-transform:capitalize;">${escapeHtml(monthName)}</div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn btn-sm" onclick="changeCalendarMonth(-1)">Anterior</button>
+            <button type="button" class="btn btn-sm btn-primary" onclick="changeCalendarMonth(0)">Hoje</button>
+            <button type="button" class="btn btn-sm" onclick="changeCalendarMonth(1)">Próximo</button>
           </div>
         </div>
 
         <div class="cal-legend">
-          <span class="cal-legend-item"><span class="cal-swatch cal-swatch-start"></span> 🟢 Início / Abertura (Verde)</span>
-          <span class="cal-legend-item"><span class="cal-swatch cal-swatch-due"></span> 🔴 Vai Acabar / Prazo (Vermelho)</span>
-          <span class="cal-legend-item"><span class="cal-swatch cal-swatch-past"></span> ⚫ Já Passou (Preto)</span>
+          <span class="cal-legend-item"><span class="cal-swatch cal-swatch-start"></span> Abertura</span>
+          <span class="cal-legend-item"><span class="cal-swatch cal-swatch-due"></span> Prazo</span>
+          <span class="cal-legend-item"><span class="cal-swatch cal-swatch-past"></span> Encerrado</span>
         </div>
 
         <div class="calendar-grid">
@@ -1862,14 +2242,14 @@ function renderCalendarView(container) {
         <div class="card-panel">
           <div class="panel-header">
             <div>
-              <div class="panel-title">📌 Datas de ${escapeHtml(selectedKey.split('-').reverse().join('/'))}</div>
-              <div class="panel-subtitle">Inícios (verde), prazos que vão acabar (vermelho) e passados (preto)</div>
+              <div class="panel-title tabular">Datas de ${escapeHtml(selectedKey.split('-').reverse().join('/'))}</div>
+              <div class="panel-subtitle">Eventos do dia selecionado</div>
             </div>
           </div>
 
           ${
             selectedDayEvents.length === 0
-              ? `<div class="empty-state" style="padding:20px;"><p>Nenhum início ou prazo marcado para este dia.</p></div>`
+              ? `<div class="empty-state" style="padding:20px;"><p>Nenhum evento neste dia.</p></div>`
               : `<div class="task-list">${selectedDayEvents.map(ev => renderCalendarEventCardHtml(ev)).join('')}</div>`
           }
         </div>
@@ -1877,8 +2257,8 @@ function renderCalendarView(container) {
         <div class="card-panel">
           <div class="panel-header">
             <div>
-              <div class="panel-title">⏳ Próximas Datas (Inícios & Términos)</div>
-              <div class="panel-subtitle">Visão rápida do que abre ou encerra nos próximos dias</div>
+              <div class="panel-title">Próximas datas</div>
+              <div class="panel-subtitle">Aberturas e términos futuros</div>
             </div>
           </div>
           ${
@@ -1908,7 +2288,7 @@ function selectCalendarDay(key) {
 }
 window.selectCalendarDay = selectCalendarDay;
 
-/* ------------------------- 5. Notifications View ------------------------- */
+/* ------------------------- 6. Notifications View ------------------------- */
 
 function renderNotificationsView(container) {
   const dash = state.dashboard;
@@ -1925,47 +2305,47 @@ function renderNotificationsView(container) {
     <div class="card-panel">
       <div class="panel-header">
         <div class="filter-bar" style="margin-bottom:0;">
-          <button class="filter-pill ${nf === 'all' ? 'active' : ''}" onclick="setNotifFilter('all')">
-            🔔 Todas (${dash.notifications.length})
+          <button type="button" class="filter-pill ${nf === 'all' ? 'active' : ''}" onclick="setNotifFilter('all')">
+            Todas (${dash.notifications.length})
           </button>
-          <button class="filter-pill ${nf === 'unread' ? 'active' : ''}" onclick="setNotifFilter('unread')">
-            🔴 Não Lidas (${dash.notifications.filter(n => !n.read).length})
+          <button type="button" class="filter-pill ${nf === 'unread' ? 'active' : ''}" onclick="setNotifFilter('unread')">
+            Não lidas (${dash.notifications.filter(n => !n.read).length})
           </button>
-          <button class="filter-pill ${nf === 'smart_alert' ? 'active' : ''}" onclick="setNotifFilter('smart_alert')">
-            ⚡ Alertas do Que Falta Fazer (${dash.notifications.filter(n => n.source === 'smart_alert').length})
+          <button type="button" class="filter-pill ${nf === 'smart_alert' ? 'active' : ''}" onclick="setNotifFilter('smart_alert')">
+            Alertas de prazo (${dash.notifications.filter(n => n.source === 'smart_alert').length})
           </button>
-          <button class="filter-pill ${nf === 'moodle' ? 'active' : ''}" onclick="setNotifFilter('moodle')">
-            🎓 Avisos Oficiais do Moodle (${dash.notifications.filter(n => n.source === 'moodle').length})
+          <button type="button" class="filter-pill ${nf === 'moodle' ? 'active' : ''}" onclick="setNotifFilter('moodle')">
+            Moodle (${dash.notifications.filter(n => n.source === 'moodle').length})
           </button>
         </div>
 
-        <div style="display:flex; gap:8px;">
-          <button class="btn btn-sm" onclick="enableBrowserNotifications()">🖥️ Ativar Notificações do Navegador</button>
-          <button class="btn btn-sm btn-primary" onclick="markAllNotificationsRead()">✓ Marcar Todas Como Lidas</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" onclick="enableBrowserNotifications()">Ativar no navegador</button>
+          <button type="button" class="btn btn-sm btn-primary" onclick="markAllNotificationsRead()">Marcar todas como lidas</button>
         </div>
       </div>
 
       ${
         list.length === 0
-          ? `<div class="empty-state"><div class="empty-state-icon">🔔</div><h3>Nenhuma notificação neste filtro.</h3></div>`
+          ? `<div class="empty-state"><h3>Nenhuma notificação neste filtro.</h3></div>`
           : `<div class="task-list">
               ${list
                 .map(
                   n => `
                 <div class="task-card ${n.read ? 'completed' : ''}" style="border-left-color:${
                     n.severity === 'critical'
-                      ? '#f87171'
+                      ? 'var(--accent-danger)'
                       : n.severity === 'warning'
-                      ? '#fbbf24'
+                      ? 'var(--accent-warn)'
                       : n.severity === 'success'
-                      ? '#4ade80'
-                      : '#a1a1aa'
+                      ? 'var(--accent-ok)'
+                      : 'var(--border-strong)'
                   };">
                   <div class="task-body">
                     <div class="task-meta-top">
                       <span class="course-chip">${escapeHtml(n.courseName || 'Moodle')}</span>
-                      <span style="font-size:0.74rem; color:var(--text-secondary);">🕒 ${formatDateTime(n.timestamp)}</span>
-                      ${!n.read ? `<span class="urgency-badge urgency-overdue">NOVO</span>` : ''}
+                      <span class="tabular" style="font-size:0.74rem; color:var(--text-secondary);">${formatDateTime(n.timestamp)}</span>
+                      ${!n.read ? `<span class="urgency-badge urgency-overdue">Nova</span>` : ''}
                     </div>
                     <div class="task-title">${escapeHtml(n.title)}</div>
                     <div class="task-desc">${escapeHtml(n.message)}</div>
@@ -1973,12 +2353,12 @@ function renderNotificationsView(container) {
                   <div class="task-actions">
                     ${
                       !n.read
-                        ? `<button class="btn btn-sm" onclick="markNotificationRead('${escapeHtml(n.id)}')">✓ Lida</button>`
+                        ? `<button type="button" class="btn btn-sm" onclick="markNotificationRead('${escapeHtml(n.id)}')">Lida</button>`
                         : ''
                     }
                     ${
                       n.url
-                        ? `<a href="${escapeHtml(n.url)}" target="_blank" rel="noopener" class="btn btn-sm">↗ Abrir</a>`
+                        ? `<a href="${escapeHtml(n.url)}" target="_blank" rel="noopener" class="btn btn-sm">Abrir ${svgIcon('external', 12)}</a>`
                         : ''
                     }
                   </div>
@@ -2013,30 +2393,30 @@ async function markAllNotificationsRead() {
     method: 'POST',
     body: JSON.stringify({ ids })
   });
-  showToast('Todas as notificações foram marcadas como lidas!', '✓');
+  showToast('Todas as notificações foram marcadas como lidas.');
   await loadInitialData(false);
 }
 window.markAllNotificationsRead = markAllNotificationsRead;
 
 async function enableBrowserNotifications() {
   if (!('Notification' in window)) {
-    showToast('Seu navegador não suporta Web Notifications.', '⚠️');
+    showToast('Seu navegador não suporta notificações.');
     return;
   }
   const perm = await Notification.requestPermission();
   if (perm === 'granted') {
-    new Notification('Faculdade Hub — Alertas Ativados!', {
-      body: `Você tem ${state.dashboard?.stats?.pendingCount || 0} tarefas pendentes na faculdade.`,
+    new Notification('Faculdade Hub', {
+      body: `Você tem ${state.dashboard?.stats?.pendingCount || 0} tarefas pendentes.`,
       icon: '/icon.svg'
     });
-    showToast('Notificações da área de trabalho ativadas!', '🔔');
+    showToast('Notificações do navegador ativadas.');
   } else {
-    showToast('Permissão de notificação negada no navegador.', '⚠️');
+    showToast('Permissão de notificação negada.');
   }
 }
 window.enableBrowserNotifications = enableBrowserNotifications;
 
-/* ------------------------- 6. Tokens & API Menu View ------------------------- */
+/* ------------------------- 7. Tokens & API Menu View ------------------------- */
 
 function renderTokensView(container) {
   const tok = state.tokenData || { config: {}, savedTokens: [] };
@@ -2076,131 +2456,118 @@ function renderTokensView(container) {
   const snippets = buildApiSnippets(baseUrl, activeToken || 'SEU_WSTOKEN', userId);
 
   container.innerHTML = `
-    <!-- Active Auth Export Hero Card -->
     <div class="token-hero-card">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap;">
         <div>
-          <span class="urgency-badge urgency-completed" style="margin-bottom:8px; display:inline-block;">
-            🔑 CREDENCIAIS, ENDPOINTS & EXPORTAÇÃO DE ARQUIVO AUTH
-          </span>
-          <h2 style="font-size:1.35rem; font-weight:800;">Salvar Arquivo de Autenticação do Moodle</h2>
-          <p style="font-size:0.86rem; color:var(--text-secondary); margin-top:4px;">
-            Exporte um arquivo pronto (<code>.json</code> ou <code>.env</code>) contendo a URL do Moodle, endpoints REST/Upload, tokens e User ID para autenticar outras atividades ou scripts.
+          <h2 style="font-size:1.2rem; font-weight:700;">Exportar autenticação do Moodle</h2>
+          <p style="font-size:0.84rem; color:var(--text-secondary); margin-top:4px;">
+            Exporte <code>.json</code> ou <code>.env</code> com URL, endpoints REST/Upload, token e User ID.
           </p>
         </div>
-        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-          <button class="btn" onclick="toggleRevealTokens()">
-            ${state.revealTokens ? '🙈 Ocultar Tokens' : '👁️ Mostrar Tokens'}
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" onclick="toggleRevealTokens()">
+            ${state.revealTokens ? 'Ocultar tokens' : 'Mostrar tokens'}
           </button>
-          <button class="btn btn-emerald" onclick="downloadAuthFile(null, 'json')">
-            💾 Salvar Arquivo .JSON
+          <button type="button" class="btn btn-emerald btn-sm" onclick="downloadAuthFile(null, 'json')">
+            Salvar .json
           </button>
-          <button class="btn btn-cyan" onclick="downloadAuthFile(null, 'env')">
-            📄 Salvar Arquivo .ENV
+          <button type="button" class="btn btn-sm" onclick="downloadAuthFile(null, 'env')">
+            Salvar .env
           </button>
-          <button class="btn btn-primary" onclick="openSetupModal()">
-            ⚙️ Alterar / Conectar Token
+          <button type="button" class="btn btn-primary btn-sm" onclick="openSetupModal()">
+            Alterar token
           </button>
         </div>
       </div>
 
       <div class="token-field-grid">
-        <!-- Endpoint REST Server -->
         <div class="token-copy-box">
           <div class="token-copy-label">
-            <span>🌐 Endpoint REST da API Moodle</span>
+            <label for="tok-rest-endpoint">Endpoint REST</label>
             <span>server.php</span>
           </div>
           <div class="token-copy-row">
-            <input type="text" readonly class="token-mono-input" value="${escapeHtml(restEndpoint)}" />
+            <input id="tok-rest-endpoint" type="text" readonly class="token-mono-input" value="${escapeHtml(restEndpoint)}" />
           </div>
         </div>
 
-        <!-- Endpoint Upload -->
         <div class="token-copy-box">
           <div class="token-copy-label">
-            <span>📤 Endpoint de Upload de Arquivos</span>
+            <label for="tok-upload-endpoint">Endpoint de upload</label>
             <span>upload.php</span>
           </div>
           <div class="token-copy-row">
-            <input type="text" readonly class="token-mono-input" value="${escapeHtml(uploadEndpoint)}" />
+            <input id="tok-upload-endpoint" type="text" readonly class="token-mono-input" value="${escapeHtml(uploadEndpoint)}" />
           </div>
         </div>
 
-        <!-- WSToken Principal -->
         <div class="token-copy-box">
           <div class="token-copy-label">
-            <span>🔑 WSToken Principal (${escapeHtml(cfg.serviceName || 'moodle_mobile_app')})</span>
-            <span style="color:#34d399;">Ativo</span>
+            <label for="tok-primary-val">WSToken (${escapeHtml(cfg.serviceName || 'moodle_mobile_app')})</label>
+            <span style="color:var(--accent-ok);">Ativo</span>
           </div>
           <div class="token-copy-row">
-            <input type="text" readonly class="token-mono-input" value="${escapeHtml(activeToken ? (state.revealTokens ? activeToken : maskToken(activeToken)) : 'Não configurado')}" />
+            <input id="tok-primary-val" type="text" readonly class="token-mono-input" value="${escapeHtml(activeToken ? (state.revealTokens ? activeToken : maskToken(activeToken)) : 'Não configurado')}" />
           </div>
         </div>
 
-        <!-- User ID & Username -->
         <div class="token-copy-box">
           <div class="token-copy-label">
-            <span>👤 Usuário & ID no Moodle</span>
+            <label for="tok-user-val">Usuário no Moodle</label>
             <span>Autenticado</span>
           </div>
           <div class="token-copy-row">
-            <input type="text" readonly class="token-mono-input" value="userid: ${escapeHtml(String(userId))} | ${escapeHtml(siteInfo.username || 'aluno')}" />
+            <input id="tok-user-val" type="text" readonly class="token-mono-input" value="userid: ${escapeHtml(String(userId))} | ${escapeHtml(siteInfo.username || 'aluno')}" />
           </div>
         </div>
       </div>
 
       <div style="margin-top:16px;">
-        <div style="font-size:0.78rem; font-weight:700; color:var(--text-secondary); margin-bottom:6px;">
-          📄 Prévia do Arquivo JSON de Autenticação que será salvo:
+        <div style="font-size:0.78rem; font-weight:500; color:var(--text-secondary); margin-bottom:6px;">
+          Prévia do arquivo JSON:
         </div>
         <div class="code-block" style="max-height:220px;">${escapeHtml(JSON.stringify(authFilePreview, null, 2))}</div>
       </div>
     </div>
 
     <div class="dashboard-grid">
-      <!-- Left: Token Vault (Multiple Tokens for Other Activities) -->
       <div>
         <div class="card-panel">
           <div class="panel-header">
             <div>
-              <div class="panel-title">🗄️ Cofre de Credenciais Salvas (Para Outras Atividades)</div>
-              <div class="panel-subtitle">Salve outras contas/serviços e exporte o arquivo de autenticação de cada uma quando precisar</div>
+              <div class="panel-title">Cofre de tokens</div>
+              <div class="panel-subtitle">Salve credenciais adicionais para outras integrações</div>
             </div>
           </div>
 
           ${
             savedTokens.length === 0
-              ? `<div class="empty-state" style="padding:20px;"><p>Nenhuma credencial salva no cofre ainda.</p></div>`
+              ? `<div class="empty-state" style="padding:20px;"><p>Nenhuma credencial salva ainda.</p></div>`
               : `<div class="task-list" style="margin-bottom:20px;">
                   ${savedTokens
                     .map(
                       t => `
-                    <div class="task-card" style="border-left-color:${t.isPrimary ? 'var(--matrix-green)' : '#71717a'};">
+                    <div class="task-card" style="border-left-color:${t.isPrimary ? 'var(--accent-ok)' : 'var(--border-strong)'};">
                       <div class="task-body">
                         <div class="task-meta-top">
-                          <strong style="font-size:0.92rem;">${escapeHtml(t.label)}</strong>
-                          ${t.isPrimary ? `<span class="urgency-badge urgency-completed">★ Principal</span>` : ''}
+                          <strong style="font-size:0.9rem;">${escapeHtml(t.label)}</strong>
+                          ${t.isPrimary ? `<span class="urgency-badge urgency-completed">Principal</span>` : ''}
                           <span class="course-code">${escapeHtml(t.service || 'moodle_mobile_app')}</span>
                         </div>
-                        <div style="font-family:'JetBrains Mono',monospace; font-size:0.8rem; color:var(--matrix-green); background:#000000; border:1px solid var(--border-subtle); padding:6px 10px; border-radius:6px; margin:6px 0;">
+                        <div style="font-family:var(--font-mono); font-size:0.78rem; color:var(--matrix-green); background:var(--bg-base); border:1px solid var(--border-subtle); padding:6px 10px; border-radius:6px; margin:6px 0; word-break:break-all;">
                           ${escapeHtml(state.revealTokens ? t.wstoken : maskToken(t.wstoken))}
                         </div>
                         <div class="task-footer-meta">
-                          <span>🌐 ${escapeHtml(t.moodleUrl || baseUrl)}</span>
-                          ${t.notes ? `<span>📝 ${escapeHtml(t.notes)}</span>` : ''}
+                          <span>${escapeHtml(t.moodleUrl || baseUrl)}</span>
+                          ${t.notes ? `<span>${escapeHtml(t.notes)}</span>` : ''}
                         </div>
                       </div>
-                      <div class="task-actions" style="flex-wrap:wrap;">
-                        <button class="btn btn-primary btn-sm" onclick="downloadAuthFile('${escapeHtml(t.id)}', 'json')">
-                          💾 Salvar .JSON
-                        </button>
-                        <button class="btn btn-sm" onclick="downloadAuthFile('${escapeHtml(t.id)}', 'env')">
-                          📄 Salvar .ENV
-                        </button>
+                      <div class="task-actions">
+                        <button type="button" class="btn btn-primary btn-sm" onclick="downloadAuthFile('${escapeHtml(t.id)}', 'json')">.json</button>
+                        <button type="button" class="btn btn-sm" onclick="downloadAuthFile('${escapeHtml(t.id)}', 'env')">.env</button>
                         ${
                           !t.isPrimary
-                            ? `<button class="btn btn-sm btn-danger" onclick="deleteVaultToken('${escapeHtml(t.id)}')">🗑️</button>`
+                            ? `<button type="button" class="btn btn-sm btn-danger btn-icon" aria-label="Remover token do cofre" onclick="deleteVaultToken('${escapeHtml(t.id)}')">${svgIcon('trash', 13)}</button>`
                             : ''
                         }
                       </div>
@@ -2211,100 +2578,94 @@ function renderTokensView(container) {
                 </div>`
           }
 
-          <!-- Add New Token to Vault Form -->
-          <div style="background:var(--bg-elevated); border:1px solid var(--border-subtle); border-radius:12px; padding:16px;">
-            <h4 style="font-size:0.9rem; margin-bottom:12px;">➕ Salvar Novo Token no Cofre (ou Decodificar Link moodlemobile://)</h4>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div style="background:var(--bg-elevated); border:1px solid var(--border-subtle); border-radius:8px; padding:16px;">
+            <h4 style="font-size:0.9rem; margin-bottom:12px;">Adicionar novo token ao cofre</h4>
+            <div class="form-grid-2">
               <div class="form-group">
-                <label>Nome / Finalidade do Token</label>
-                <input type="text" id="vault-label" placeholder="Ex: Token para Script Python / Automação" />
+                <label for="vault-label">Nome ou finalidade</label>
+                <input type="text" id="vault-label" placeholder="Ex: Script Python / Automação" />
               </div>
               <div class="form-group">
-                <label>URL do Moodle</label>
-                <input type="text" id="vault-url" value="${escapeHtml(cfg.moodleUrl || '')}" placeholder="https://moodle.faculdade.edu.br" />
+                <label for="vault-url">URL do Moodle</label>
+                <input type="url" id="vault-url" value="${escapeHtml(cfg.moodleUrl || '')}" placeholder="https://moodle.faculdade.edu.br" />
               </div>
             </div>
             <div class="form-group">
-              <label>Token (WSToken 32 chars OU link moodlemobile://token=BASE64)</label>
-              <input type="text" id="vault-token" placeholder="Cole o token ou string base64 do app mobile..." />
+              <label for="vault-token">Token ou link moodlemobile://</label>
+              <input type="text" id="vault-token" placeholder="Cole o wstoken ou base64 do app" />
             </div>
             <div class="form-group">
-              <label>Anotação / Onde este token é usado</label>
-              <input type="text" id="vault-notes" placeholder="Ex: Usado na atividade de integração / Bot Telegram / n8n" />
+              <label for="vault-notes">Anotação</label>
+              <input type="text" id="vault-notes" placeholder="Onde este token é usado" />
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-              <label style="font-size:0.82rem; display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <label for="vault-make-primary" style="font-size:0.82rem; display:flex; align-items:center; gap:6px; cursor:pointer;">
                 <input type="checkbox" id="vault-make-primary" checked />
-                Definir também como Token Principal da Dashboard
+                Definir como token principal
               </label>
-              <button class="btn btn-primary btn-sm" onclick="saveTokenToVault()">💾 Salvar Token no Cofre</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="saveTokenToVault()">Salvar no cofre</button>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Right: Ready-to-Copy Snippets & Live API Playground -->
       <div>
-        <!-- Snippets for Other Activities -->
         <div class="card-panel">
           <div class="panel-header">
             <div>
-              <div class="panel-title">⚡ Snippets Prontos com Seu Token (Para Outras Atividades)</div>
-              <div class="panel-subtitle">Copie o código já preenchido com seu token para usar em scripts ou testes</div>
+              <div class="panel-title">Snippets de integração</div>
+              <div class="panel-subtitle">Exemplos preenchidos com seu token</div>
             </div>
           </div>
 
           <div class="filter-bar" style="margin-bottom:12px;">
-            <button class="filter-pill ${state.activeSnippetTab === 'url' ? 'active' : ''}" onclick="setSnippetTab('url')">🔗 URL Direta JSON</button>
-            <button class="filter-pill ${state.activeSnippetTab === 'curl' ? 'active' : ''}" onclick="setSnippetTab('curl')">💻 cURL</button>
-            <button class="filter-pill ${state.activeSnippetTab === 'python' ? 'active' : ''}" onclick="setSnippetTab('python')">🐍 Python</button>
-            <button class="filter-pill ${state.activeSnippetTab === 'js' ? 'active' : ''}" onclick="setSnippetTab('js')">🟨 Node / JS</button>
-            <button class="filter-pill ${state.activeSnippetTab === 'powershell' ? 'active' : ''}" onclick="setSnippetTab('powershell')">🟦 PowerShell</button>
+            <button type="button" class="filter-pill ${state.activeSnippetTab === 'url' ? 'active' : ''}" onclick="setSnippetTab('url')">URL</button>
+            <button type="button" class="filter-pill ${state.activeSnippetTab === 'curl' ? 'active' : ''}" onclick="setSnippetTab('curl')">cURL</button>
+            <button type="button" class="filter-pill ${state.activeSnippetTab === 'python' ? 'active' : ''}" onclick="setSnippetTab('python')">Python</button>
+            <button type="button" class="filter-pill ${state.activeSnippetTab === 'js' ? 'active' : ''}" onclick="setSnippetTab('js')">Node / JS</button>
+            <button type="button" class="filter-pill ${state.activeSnippetTab === 'powershell' ? 'active' : ''}" onclick="setSnippetTab('powershell')">PowerShell</button>
           </div>
 
           <div class="code-block" id="snippet-code-box">${escapeHtml(snippets[state.activeSnippetTab])}</div>
 
           <div style="margin-top:10px; display:flex; justify-content:flex-end;">
-            <button class="btn btn-primary btn-sm" onclick="copyCurrentSnippet()">
-              📋 Copiar Código com Meu Token
-            </button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="copyCurrentSnippet()">Copiar código</button>
           </div>
         </div>
 
-        <!-- Live Moodle API Playground -->
         <div class="card-panel">
           <div class="panel-header">
             <div>
-              <div class="panel-title">🧪 Testador Interativo da API Moodle (Playground)</div>
-              <div class="panel-subtitle">Execute qualquer função (wsfunction) com seu token e copie o JSON retornado</div>
+              <div class="panel-title">Testador da API Moodle</div>
+              <div class="panel-subtitle">Execute funções wsfunction e inspecione o JSON</div>
             </div>
           </div>
 
           <div class="form-group">
-            <label>Função da API do Moodle (wsfunction)</label>
+            <label for="pg-wsfunction">Função (wsfunction)</label>
             <select id="pg-wsfunction" class="select-control" style="width:100%;" onchange="updatePlaygroundPreset(this.value)">
-              <option value="core_webservice_get_site_info">core_webservice_get_site_info (Dados do Aluno & Site)</option>
-              <option value="core_enrol_get_users_courses">core_enrol_get_users_courses (Listar Minhas Matérias)</option>
-              <option value="mod_assign_get_assignments">mod_assign_get_assignments (Listar Todas as Tarefas)</option>
-              <option value="mod_quiz_get_quizzes_by_courses">mod_quiz_get_quizzes_by_courses (Listar Questionários)</option>
-              <option value="core_calendar_get_action_events_by_timesort">core_calendar_get_action_events_by_timesort (Prazos / Timeline)</option>
-              <option value="message_popup_get_popup_notifications">message_popup_get_popup_notifications (Notificações)</option>
-              <option value="core_course_get_contents">core_course_get_contents (Conteúdos & PDFs de uma Matéria)</option>
-              <option value="gradereport_user_get_grade_items">gradereport_user_get_grade_items (Boletim de Notas)</option>
+              <option value="core_webservice_get_site_info">core_webservice_get_site_info</option>
+              <option value="core_enrol_get_users_courses">core_enrol_get_users_courses</option>
+              <option value="mod_assign_get_assignments">mod_assign_get_assignments</option>
+              <option value="mod_quiz_get_quizzes_by_courses">mod_quiz_get_quizzes_by_courses</option>
+              <option value="core_calendar_get_action_events_by_timesort">core_calendar_get_action_events_by_timesort</option>
+              <option value="message_popup_get_popup_notifications">message_popup_get_popup_notifications</option>
+              <option value="core_course_get_contents">core_course_get_contents</option>
+              <option value="gradereport_user_get_grade_items">gradereport_user_get_grade_items</option>
             </select>
           </div>
 
           <div class="form-group">
-            <label>Parâmetros JSON (Enviados junto com seu wstoken)</label>
-            <textarea id="pg-params" rows="2" style="font-family:'JetBrains Mono',monospace; font-size:0.8rem;">{}</textarea>
+            <label for="pg-params">Parâmetros JSON</label>
+            <textarea id="pg-params" rows="2" style="font-family:var(--font-mono); font-size:0.8rem;">{}</textarea>
           </div>
 
           <div style="display:flex; gap:8px; margin-bottom:12px;">
-            <button class="btn btn-primary btn-sm" onclick="runApiPlayground()">▶ Executar na API do Moodle</button>
-            <button class="btn btn-sm" onclick="copyPlaygroundOutput()">📋 Copiar JSON de Resposta</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="runApiPlayground()">Executar</button>
+            <button type="button" class="btn btn-sm" onclick="copyPlaygroundOutput()">Copiar JSON</button>
           </div>
 
-          <div class="code-block" id="pg-output">Clique em "Executar na API do Moodle" para testar a resposta JSON em tempo real.</div>
+          <div class="code-block" id="pg-output">Execute uma função acima para ver o JSON de resposta.</div>
         </div>
       </div>
     </div>
@@ -2351,7 +2712,7 @@ function downloadAuthFile(vaultId = null, format = 'json') {
   const cfg = state.tokenData?.config || {};
   if (!cfg.wstoken && !vaultId) {
     openSetupModal();
-    showToast('Configure seu token do Moodle antes de salvar o arquivo Auth.', '🔑');
+    showToast('Configure seu token antes de salvar o arquivo Auth.');
     return;
   }
   const url = `/api/tokens/export?format=${encodeURIComponent(format)}${vaultId ? `&id=${encodeURIComponent(vaultId)}` : ''}`;
@@ -2361,16 +2722,16 @@ function downloadAuthFile(vaultId = null, format = 'json') {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  showToast(`Arquivo de autenticação (${format.toUpperCase()}) salvo com endpoint e token!`, '💾');
+  showToast(`Arquivo de autenticação (${format.toUpperCase()}) salvo.`);
 }
 window.downloadAuthFile = downloadAuthFile;
 
-/* ------------------------- Direct Activity Responder (Assign / Quiz / Forum) ------------------------- */
+/* ------------------------- Direct Activity Responder ------------------------- */
 
 async function openRespondModal(taskKey) {
   const task = (state.dashboard?.tasks || []).find(t => t.key === taskKey);
   if (!task) {
-    showToast('Atividade não encontrada.', '⚠️');
+    showToast('Atividade não encontrada.');
     return;
   }
 
@@ -2378,9 +2739,9 @@ async function openRespondModal(taskKey) {
   const bodyEl = document.getElementById('respond-modal-body');
   const footerEl = document.getElementById('respond-modal-footer');
 
-  titleEl.textContent = `${getModIcon(task.type)} Responder: ${task.title}`;
-  bodyEl.innerHTML = `<div style="padding:36px; text-align:center;">⏳ Carregando formulário oficial do Moodle...</div>`;
-  footerEl.innerHTML = `<button class="btn" onclick="closeModal('modal-respond')">Fechar</button>`;
+  titleEl.textContent = `Responder: ${task.title}`;
+  bodyEl.innerHTML = `<div style="padding:36px; text-align:center;">Carregando formulário do Moodle...</div>`;
+  footerEl.innerHTML = `<button type="button" class="btn" onclick="closeModal('modal-respond')">Fechar</button>`;
   openModal('modal-respond');
 
   try {
@@ -2396,11 +2757,7 @@ async function openRespondModal(taskKey) {
       renderAssignRespondBody();
     } else if (task.type === 'quiz') {
       const quizData = await apiFetch(`/api/activities/quiz/${task.id}/attempt`);
-      state.respondState = {
-        mode: 'quiz',
-        task,
-        quizData
-      };
+      state.respondState = { mode: 'quiz', task, quizData };
       renderQuizRespondBody();
     } else if (task.type === 'forum') {
       state.respondState = { mode: 'forum', task };
@@ -2408,18 +2765,17 @@ async function openRespondModal(taskKey) {
     } else {
       bodyEl.innerHTML = `
         <div style="padding:20px;">
-          <p>Este tipo de módulo (${escapeHtml(task.typeLabel)}) deve ser concluído abrindo o link no Moodle ou marcando o checkbox.</p>
-          ${task.url ? `<a href="${escapeHtml(task.url)}" target="_blank" rel="noopener" class="btn btn-primary" style="margin-top:12px;">↗ Abrir no Moodle</a>` : ''}
+          <p>Este tipo de módulo (${escapeHtml(task.typeLabel)}) deve ser concluído diretamente no Moodle.</p>
+          ${task.url ? `<a href="${escapeHtml(task.url)}" target="_blank" rel="noopener" class="btn btn-primary" style="margin-top:12px;">Abrir no Moodle</a>` : ''}
         </div>
       `;
     }
   } catch (err) {
     bodyEl.innerHTML = `
       <div style="padding:24px; text-align:center;">
-        <div style="font-size:2rem; margin-bottom:8px;">⚠️</div>
-        <h3 style="color:#fda4af;">Não foi possível carregar o envio direto via API</h3>
-        <p style="color:var(--text-secondary); margin:8px 0 16px;">${escapeHtml(err.message)}</p>
-        ${task.url ? `<a href="${escapeHtml(task.url)}" target="_blank" rel="noopener" class="btn btn-primary">↗ Responder no Moodle Web</a>` : ''}
+        <h3 style="color:var(--accent-danger); margin-bottom:6px;">Não foi possível carregar o envio direto</h3>
+        <p style="color:var(--text-secondary); margin-bottom:16px;">${escapeHtml(err.message)}</p>
+        ${task.url ? `<a href="${escapeHtml(task.url)}" target="_blank" rel="noopener" class="btn btn-primary">Responder no Moodle</a>` : ''}
       </div>
     `;
   }
@@ -2435,26 +2791,26 @@ function renderAssignRespondBody() {
 
   const statusText =
     details.status === 'submitted'
-      ? '✅ Já enviado (você pode editar/reenviar se permitido)'
+      ? 'Enviado (pode editar se permitido)'
       : details.status === 'draft'
-      ? '📝 Rascunho salvo no Moodle (falta enviar definitivamente)'
-      : '📋 Ainda não respondido';
+      ? 'Rascunho salvo (falta enviar)'
+      : 'Ainda não respondido';
 
   bodyEl.innerHTML = `
     <div style="display:flex; flex-direction:column; gap:16px;">
-      <div style="background:var(--bg-elevated); border:1px solid var(--border-subtle); border-radius:12px; padding:14px 16px;">
+      <div style="background:var(--bg-elevated); border:1px solid var(--border-subtle); border-radius:8px; padding:14px 16px;">
         <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
-          <span class="course-chip" style="background:${task.courseColor}22; color:${task.courseColor};">${escapeHtml(task.courseAlias)}</span>
-          <span style="font-size:0.78rem; color:var(--text-secondary);">📅 Prazo: <strong>${formatDateTime(task.dueDate)}</strong></span>
+          <span class="course-chip">${escapeHtml(task.courseAlias)}</span>
+          <span class="tabular" style="font-size:0.78rem; color:var(--text-secondary);">Prazo: <strong>${formatDateTime(task.dueDate)}</strong></span>
         </div>
         <div style="font-size:0.86rem; color:var(--text-primary); line-height:1.55;">
           ${escapeHtml(task.description || 'Sem enunciado adicional.')}
         </div>
-        <div style="margin-top:8px; font-size:0.78rem; color:var(--matrix-green);">Status atual: <strong>${statusText}</strong></div>
+        <div style="margin-top:8px; font-size:0.78rem; color:var(--accent-ok);">Status atual: <strong>${statusText}</strong></div>
         ${
           details.canEdit === false
-            ? `<div style="margin-top:8px; padding:8px 12px; border-radius:8px; background:rgba(244,63,94,0.14); border:1px solid rgba(244,63,94,0.35); color:#fda4af; font-size:0.8rem;">
-                🔒 <strong>Atenção:</strong> O Moodle indica que o envio/edição desta atividade está bloqueado no momento (prazo de corte encerrado ou tarefa somente leitura).
+            ? `<div style="margin-top:8px; padding:8px 12px; border-radius:6px; background:rgba(248,113,113,0.1); border:1px solid rgba(248,113,113,0.35); color:var(--accent-danger); font-size:0.8rem;">
+                O Moodle indica que o envio desta atividade está bloqueado no momento.
                </div>`
             : ''
         }
@@ -2464,7 +2820,7 @@ function renderAssignRespondBody() {
         details.allowText
           ? `
         <div class="form-group" style="margin-bottom:0;">
-          <label>✍️ Sua Resposta em Texto Online</label>
+          <label for="respond-assign-text">Resposta em texto online</label>
           <textarea id="respond-assign-text" rows="6" placeholder="Digite sua resposta aqui...">${escapeHtml(
             (details.currentText || '').replace(/<[^>]+>/g, '')
           )}</textarea>
@@ -2477,13 +2833,13 @@ function renderAssignRespondBody() {
         details.allowFiles
           ? `
         <div>
-          <label style="display:block; font-size:0.8rem; font-weight:600; color:var(--text-secondary); margin-bottom:6px;">
-            📎 Anexar Arquivos para Entrega (PDF, ZIP, DOCX, Imagens, Código...)
+          <label for="respond-file-input" style="display:block; font-size:0.78rem; font-weight:500; color:var(--text-secondary); margin-bottom:6px;">
+            Arquivos para entrega
           </label>
-          <div class="upload-dropzone" id="respond-dropzone" onclick="document.getElementById('respond-file-input').click()">
-            <div style="font-size:1.7rem; margin-bottom:4px;">☁️</div>
-            <div style="font-size:0.86rem; font-weight:600;">Clique aqui ou arraste arquivos para enviar para o Moodle</div>
-            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">Os arquivos são enviados autenticados direto para sua área de entrega</div>
+          <div class="upload-dropzone" id="respond-dropzone" role="button" tabindex="0" onclick="document.getElementById('respond-file-input').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('respond-file-input').click();}">
+            <div style="display:inline-flex; color:var(--text-muted); margin-bottom:6px;">${svgIcon('upload', 20)}</div>
+            <div style="font-size:0.86rem; font-weight:600;">Clique ou arraste arquivos para enviar</div>
+            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">Envio autenticado direto para o Moodle</div>
             <input type="file" id="respond-file-input" multiple style="display:none;" onchange="handleAssignFilesSelected(this.files)" />
           </div>
 
@@ -2501,18 +2857,17 @@ function renderAssignRespondBody() {
     <div style="display:flex; justify-content:space-between; width:100%; align-items:center; flex-wrap:wrap; gap:10px;">
       ${
         task.url
-          ? `<a href="${escapeHtml(task.url)}" target="_blank" rel="noopener" class="btn btn-sm">↗ Abrir no Moodle</a>`
+          ? `<a href="${escapeHtml(task.url)}" target="_blank" rel="noopener" class="btn btn-sm">Abrir no Moodle ${svgIcon('external', 12)}</a>`
           : '<span></span>'
       }
-      <div style="display:flex; gap:10px;">
-        <button class="btn" onclick="closeModal('modal-respond')">Cancelar</button>
-        <button class="btn btn-cyan" onclick="submitAssignResponse(false)">💾 Salvar Rascunho</button>
-        <button class="btn btn-primary" onclick="submitAssignResponse(true)">🚀 Enviar Atividade</button>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn" onclick="closeModal('modal-respond')">Cancelar</button>
+        <button type="button" class="btn" onclick="submitAssignResponse(false)">Salvar rascunho</button>
+        <button type="button" class="btn btn-primary" onclick="submitAssignResponse(true)">Enviar atividade</button>
       </div>
     </div>
   `;
 
-  // Setup drag & drop
   const dz = document.getElementById('respond-dropzone');
   if (dz) {
     dz.addEventListener('dragover', e => {
@@ -2533,13 +2888,13 @@ function renderAssignRespondBody() {
 function renderRespondFilesHtml() {
   const files = state.respondState?.uploadedFiles || [];
   if (files.length === 0) {
-    return `<span style="font-size:0.77rem; color:var(--text-muted);">Nenhum arquivo anexado ainda.</span>`;
+    return `<span style="font-size:0.77rem; color:var(--text-muted);">Nenhum arquivo anexado.</span>`;
   }
   return files
     .map(
       f => `
-    <span class="file-chip" style="border-color:rgba(16,185,129,0.45); background:rgba(16,185,129,0.1);">
-      ✅ ${escapeHtml(f.filename)} ${f.filesize ? `(${formatFileSize(f.filesize)})` : ''}
+    <span class="file-chip" style="border-color:rgba(74,222,128,0.4); color:var(--accent-ok);">
+      ${svgIcon('check', 12)} ${escapeHtml(f.filename)} ${f.filesize ? `(${formatFileSize(f.filesize)})` : ''}
     </span>
   `
     )
@@ -2551,7 +2906,7 @@ async function handleAssignFilesSelected(fileList) {
   if (!rs || rs.mode !== 'assign' || !fileList?.length) return;
 
   const listEl = document.getElementById('respond-files-list');
-  if (listEl) listEl.innerHTML = `<span style="font-size:0.8rem; color:var(--matrix-green);">⏳ Enviando ${fileList.length} arquivo(s) para o Moodle...</span>`;
+  if (listEl) listEl.innerHTML = `<span style="font-size:0.8rem; color:var(--accent-ok);">Enviando ${fileList.length} arquivo(s)...</span>`;
 
   try {
     for (const file of Array.from(fileList)) {
@@ -2582,10 +2937,10 @@ async function handleAssignFilesSelected(fileList) {
       });
     }
     if (listEl) listEl.innerHTML = renderRespondFilesHtml();
-    showToast('Arquivo(s) anexado(s) com sucesso!', '📎');
+    showToast('Arquivo(s) anexado(s).');
   } catch (err) {
     if (listEl) listEl.innerHTML = renderRespondFilesHtml();
-    showToast(`Erro no upload: ${err.message}`, '🚨');
+    showToast(`Erro no upload: ${err.message}`);
   }
 }
 window.handleAssignFilesSelected = handleAssignFilesSelected;
@@ -2598,7 +2953,7 @@ async function submitAssignResponse(submitFinal) {
   const text = textEl ? textEl.value : '';
 
   if (!text.trim() && (!rs.uploadedFiles || rs.uploadedFiles.length === 0)) {
-    showToast('Escreva uma resposta ou anexe um arquivo antes de enviar.', '⚠️');
+    showToast('Escreva uma resposta ou anexe um arquivo.');
     return;
   }
 
@@ -2616,10 +2971,10 @@ async function submitAssignResponse(submitFinal) {
       })
     });
     closeModal('modal-respond');
-    showToast(res.message || 'Resposta enviada!', submitFinal ? '🚀' : '💾');
+    showToast(res.message || 'Resposta enviada.');
     await loadInitialData(false);
   } catch (err) {
-    showToast(`Erro ao enviar: ${err.message}`, '🚨');
+    showToast(`Erro ao enviar: ${err.message}`);
   }
 }
 window.submitAssignResponse = submitAssignResponse;
@@ -2636,7 +2991,7 @@ function renderQuizRespondBody() {
   bodyEl.innerHTML = `
     <form id="respond-quiz-form">
       <div style="margin-bottom:14px; font-size:0.84rem; color:var(--text-secondary);">
-        📚 <strong>${escapeHtml(task.courseAlias)}</strong> • Tentativa #${escapeHtml(quizData.attempt?.id || 1)} • ${questions.length} questão(ões) nesta página
+        <strong>${escapeHtml(task.courseAlias)}</strong>, tentativa #${escapeHtml(quizData.attempt?.id || 1)}, ${questions.length} questão(ões)
       </div>
       ${
         questions.length === 0
@@ -2645,8 +3000,8 @@ function renderQuizRespondBody() {
               .map(
                 (q, idx) => `
               <div class="quiz-question-card" data-slot="${q.slot}">
-                <div style="font-size:0.75rem; font-weight:700; color:#818cf8; margin-bottom:8px;">
-                  QUESTÃO ${q.slot || idx + 1} (${escapeHtml(q.type || 'quiz')})
+                <div style="font-size:0.75rem; font-weight:600; color:var(--text-secondary); margin-bottom:8px;">
+                  Questão ${q.slot || idx + 1} (${escapeHtml(q.type || 'quiz')})
                 </div>
                 <input type="hidden" name="slots" value="${q.slot}" />
                 ${q.html}
@@ -2662,13 +3017,13 @@ function renderQuizRespondBody() {
     <div style="display:flex; justify-content:space-between; width:100%; align-items:center; flex-wrap:wrap; gap:10px;">
       ${
         task.url
-          ? `<a href="${escapeHtml(task.url)}" target="_blank" rel="noopener" class="btn btn-sm">↗ Abrir no Moodle</a>`
+          ? `<a href="${escapeHtml(task.url)}" target="_blank" rel="noopener" class="btn btn-sm">Abrir no Moodle ${svgIcon('external', 12)}</a>`
           : '<span></span>'
       }
-      <div style="display:flex; gap:10px;">
-        <button class="btn" onclick="closeModal('modal-respond')">Cancelar</button>
-        <button class="btn btn-cyan" onclick="submitQuizResponse(false)">💾 Salvar Progresso</button>
-        <button class="btn btn-primary" onclick="submitQuizResponse(true)">🚀 Finalizar e Enviar Questionário</button>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn" onclick="closeModal('modal-respond')">Cancelar</button>
+        <button type="button" class="btn" onclick="submitQuizResponse(false)">Salvar progresso</button>
+        <button type="button" class="btn btn-primary" onclick="submitQuizResponse(true)">Finalizar questionário</button>
       </div>
     </div>
   `;
@@ -2697,10 +3052,10 @@ async function submitQuizResponse(finish) {
       })
     });
     closeModal('modal-respond');
-    showToast(res.message || 'Questionário processado!', finish ? '🚀' : '💾');
+    showToast(res.message || 'Questionário processado.');
     await loadInitialData(false);
   } catch (err) {
-    showToast(`Erro no questionário: ${err.message}`, '🚨');
+    showToast(`Erro no questionário: ${err.message}`);
   }
 }
 window.submitQuizResponse = submitQuizResponse;
@@ -2715,19 +3070,19 @@ function renderForumRespondBody() {
   bodyEl.innerHTML = `
     <div style="display:flex; flex-direction:column; gap:12px;">
       <div class="form-group">
-        <label>Assunto da Postagem no Fórum</label>
+        <label for="respond-forum-subject">Assunto</label>
         <input type="text" id="respond-forum-subject" value="Re: ${escapeHtml(task.title)}" />
       </div>
       <div class="form-group">
-        <label>Sua Mensagem / Resposta</label>
-        <textarea id="respond-forum-message" rows="6" placeholder="Escreva sua participação para o fórum da disciplina..."></textarea>
+        <label for="respond-forum-message">Mensagem</label>
+        <textarea id="respond-forum-message" rows="6" placeholder="Escreva sua participação para o fórum..."></textarea>
       </div>
     </div>
   `;
 
   footerEl.innerHTML = `
-    <button class="btn" onclick="closeModal('modal-respond')">Cancelar</button>
-    <button class="btn btn-primary" onclick="submitForumResponse()">💬 Publicar no Fórum</button>
+    <button type="button" class="btn" onclick="closeModal('modal-respond')">Cancelar</button>
+    <button type="button" class="btn btn-primary" onclick="submitForumResponse()">Publicar</button>
   `;
 }
 
@@ -2738,7 +3093,7 @@ async function submitForumResponse() {
   const message = document.getElementById('respond-forum-message')?.value.trim();
 
   if (!message) {
-    showToast('Escreva uma mensagem antes de publicar.', '⚠️');
+    showToast('Escreva uma mensagem antes de publicar.');
     return;
   }
 
@@ -2752,23 +3107,23 @@ async function submitForumResponse() {
       body: JSON.stringify({ taskKey: rs.task.key, cmid: rs.task.cmid, completed: true, syncMoodle: true })
     });
     closeModal('modal-respond');
-    showToast(res.message || 'Publicado no fórum!', '💬');
+    showToast(res.message || 'Publicado no fórum.');
     await loadInitialData(false);
   } catch (err) {
-    showToast(err.message, '🚨');
+    showToast(err.message);
   }
 }
 window.submitForumResponse = submitForumResponse;
 
 async function saveTokenToVault() {
-  const label = document.getElementById('vault-label').value.trim() || 'Token Salvo';
+  const label = document.getElementById('vault-label').value.trim() || 'Token salvo';
   const moodleUrl = document.getElementById('vault-url').value.trim();
   const wstoken = document.getElementById('vault-token').value.trim();
   const notes = document.getElementById('vault-notes').value.trim();
   const makePrimary = document.getElementById('vault-make-primary').checked;
 
   if (!wstoken) {
-    showToast('Cole o token antes de salvar no cofre.', '⚠️');
+    showToast('Cole o token antes de salvar.');
     return;
   }
 
@@ -2784,10 +3139,10 @@ async function saveTokenToVault() {
         body: JSON.stringify({ label, moodleUrl, wstoken, notes, makePrimary: false })
       });
     }
-    showToast('Token salvo no cofre com sucesso!', '🔑');
+    showToast('Token salvo no cofre.');
     await loadInitialData(makePrimary);
   } catch (err) {
-    showToast(err.message, '🚨');
+    showToast(err.message);
   }
 }
 window.saveTokenToVault = saveTokenToVault;
@@ -2795,10 +3150,10 @@ window.saveTokenToVault = saveTokenToVault;
 async function deleteVaultToken(id) {
   try {
     await apiFetch(`/api/tokens/vault/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    showToast('Token removido do cofre.', '🗑️');
+    showToast('Token removido do cofre.');
     await loadInitialData(false);
   } catch (err) {
-    showToast(err.message, '🚨');
+    showToast(err.message);
   }
 }
 window.deleteVaultToken = deleteVaultToken;
@@ -2825,13 +3180,13 @@ async function runApiPlayground() {
   const wsfunction = document.getElementById('pg-wsfunction').value;
   const rawParams = document.getElementById('pg-params').value;
   const outEl = document.getElementById('pg-output');
-  outEl.textContent = '⏳ Executando chamada na API do Moodle...';
+  outEl.textContent = 'Executando chamada...';
 
   let params = {};
   try {
     params = rawParams ? JSON.parse(rawParams) : {};
   } catch {
-    outEl.textContent = '❌ Erro: O campo de parâmetros não contém um JSON válido.';
+    outEl.textContent = 'Erro: JSON inválido nos parâmetros.';
     return;
   }
 
@@ -2841,16 +3196,16 @@ async function runApiPlayground() {
       body: JSON.stringify({ wsfunction, params })
     });
     outEl.textContent = JSON.stringify(res.result, null, 2);
-    showToast(`${wsfunction} executado em ${res.durationMs}ms!`, '⚡');
+    showToast(`${wsfunction} executado em ${res.durationMs}ms.`);
   } catch (err) {
-    outEl.textContent = `❌ Erro retornado pelo Moodle:\n${err.message}`;
+    outEl.textContent = `Erro retornado pelo Moodle:\n${err.message}`;
   }
 }
 window.runApiPlayground = runApiPlayground;
 
 function copyPlaygroundOutput() {
   const outEl = document.getElementById('pg-output');
-  if (outEl) copyToClipboard(outEl.textContent, 'JSON de resposta da API');
+  if (outEl) copyToClipboard(outEl.textContent, 'JSON de resposta');
 }
 window.copyPlaygroundOutput = copyPlaygroundOutput;
 
@@ -2873,13 +3228,13 @@ async function saveSetupConfig() {
   const label = document.getElementById('setup-token-label').value.trim();
 
   if (!moodleUrl || !wstoken) {
-    showToast('Informe a URL do Moodle e o seu Token da API.', '⚠️');
+    showToast('Informe a URL do Moodle e o seu token da API.');
     return;
   }
 
   const btn = document.getElementById('btn-save-setup');
   const origText = btn.textContent;
-  btn.textContent = '⏳ Conectando e Sincronizando...';
+  btn.textContent = 'Conectando...';
   btn.disabled = true;
 
   try {
@@ -2890,13 +3245,13 @@ async function saveSetupConfig() {
 
     closeModal('modal-setup');
     if (res.syncError) {
-      showToast(`Token salvo, mas houve erro ao conectar: ${res.syncError}`, '⚠️');
+      showToast(`Token salvo, mas houve erro ao conectar: ${res.syncError}`);
     } else {
-      showToast('Conectado ao Moodle com sucesso! Dados sincronizados.', '🎓');
+      showToast('Conectado ao Moodle e sincronizado.');
     }
     await loadInitialData(false);
   } catch (err) {
-    showToast(`Erro: ${err.message}`, '🚨');
+    showToast(`Erro: ${err.message}`);
   } finally {
     btn.textContent = origText;
     btn.disabled = false;
@@ -2909,13 +3264,13 @@ async function generateTokenViaLogin() {
   const password = document.getElementById('setup-login-pass').value;
 
   if (!moodleUrl || !username || !password) {
-    showToast('Preencha a URL do Moodle, seu usuário e senha.', '⚠️');
+    showToast('Preencha URL, usuário e senha.');
     return;
   }
 
   const btn = document.getElementById('btn-generate-token-login');
   const orig = btn.textContent;
-  btn.textContent = '⏳ Gerando token no Moodle...';
+  btn.textContent = 'Gerando token...';
   btn.disabled = true;
 
   try {
@@ -2926,10 +3281,10 @@ async function generateTokenViaLogin() {
     document.getElementById('setup-wstoken').value = res.token || '';
     document.getElementById('setup-privatetoken').value = res.privatetoken || '';
     closeModal('modal-setup');
-    showToast('Token gerado e sincronizado com sucesso!', '🎉');
+    showToast('Token gerado e sincronizado.');
     await loadInitialData(false);
   } catch (err) {
-    showToast(err.message, '🚨');
+    showToast(err.message);
   } finally {
     btn.textContent = orig;
     btn.disabled = false;
@@ -2945,7 +3300,7 @@ async function saveCustomTask() {
   const notes = document.getElementById('ct-notes').value.trim();
 
   if (!title) {
-    showToast('Digite um título para a tarefa ou prova.', '⚠️');
+    showToast('Digite um título para a tarefa.');
     return;
   }
 
@@ -2957,17 +3312,16 @@ async function saveCustomTask() {
     document.getElementById('ct-title').value = '';
     document.getElementById('ct-notes').value = '';
     closeModal('modal-custom-task');
-    showToast('Tarefa adicionada ao seu painel!', '✅');
+    showToast('Tarefa adicionada.');
     await loadInitialData(false);
   } catch (err) {
-    showToast(err.message, '🚨');
+    showToast(err.message);
   }
 }
 
 /* ------------------------- Event Listeners & Bootstrap ------------------------- */
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Navigation items
   document.querySelectorAll('.nav-item').forEach(btn => {
     btn.addEventListener('click', () => {
       const view = btn.getAttribute('data-view');
@@ -2975,12 +3329,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Mobile menu button
   document.getElementById('btn-mobile-menu')?.addEventListener('click', () => {
     document.getElementById('sidebar')?.classList.toggle('open');
   });
 
-  // Theme toggle
   if (localStorage.getItem('faculdade_hub_theme') === 'light') {
     document.body.classList.add('theme-light');
   }
@@ -2990,36 +3342,38 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.setItem('faculdade_hub_theme', isLight ? 'light' : 'dark');
   });
 
-  // Global search
   document.getElementById('global-search')?.addEventListener('input', e => {
     state.searchQuery = e.target.value || '';
     renderCurrentView();
   });
 
-  // Quick Auth File Export actions in Sidebar & Topbar
   document.getElementById('btn-sidebar-reveal-token')?.addEventListener('click', toggleRevealTokens);
   document.getElementById('btn-sidebar-export-auth')?.addEventListener('click', () => downloadAuthFile(null, 'json'));
   document.getElementById('btn-top-export-auth')?.addEventListener('click', () => downloadAuthFile(null, 'json'));
   document.getElementById('btn-sidebar-open-tokens')?.addEventListener('click', () => switchView('tokens'));
 
-  // Sync button
   document.getElementById('btn-sync-moodle')?.addEventListener('click', async () => {
     const btn = document.getElementById('btn-sync-moodle');
     const orig = btn.innerHTML;
-    btn.innerHTML = '⏳ Sincronizando...';
+    btn.textContent = 'Sincronizando...';
     btn.disabled = true;
     await loadInitialData(true);
     btn.innerHTML = orig;
     btn.disabled = false;
-    showToast('Dados atualizados com o Moodle!', '🔄');
+    showToast('Dados atualizados com o Moodle.');
   });
 
-  // Modal triggers
   document.getElementById('btn-new-custom-task')?.addEventListener('click', () => openModal('modal-custom-task'));
   document.getElementById('btn-save-setup')?.addEventListener('click', saveSetupConfig);
   document.getElementById('btn-generate-token-login')?.addEventListener('click', generateTokenViaLogin);
   document.getElementById('btn-save-custom-task')?.addEventListener('click', saveCustomTask);
 
-  // Initial load
+  // Close open modal on Escape
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open'));
+    }
+  });
+
   loadInitialData(false);
 });

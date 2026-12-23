@@ -241,6 +241,166 @@ async function callMoodleWs(wsfunction, params = {}, overrideConfig = null) {
   }
 }
 
+function cleanGradeStr(val) {
+  const cleaned = stripHtml(val === null || val === undefined ? '' : String(val)).replace(/\s+/g, ' ').trim();
+  return cleaned || '-';
+}
+
+function buildCourseGradeSummary(rawItems) {
+  const items = Array.isArray(rawItems) ? rawItems : [];
+  const courseItem = items.find(i => i && i.itemtype === 'course') || null;
+  const categoryMap = new Map();
+  let unnamedCatIdx = 0;
+
+  for (const gi of items) {
+    if (!gi || gi.itemtype !== 'category') continue;
+    const catId = Number(gi.iteminstance);
+    if (!Number.isFinite(catId)) continue;
+    const formatted = cleanGradeStr(gi.gradeformatted);
+    const rawCatName = cleanGradeStr(gi.itemname || gi.idnumber || '');
+    const catName = rawCatName && rawCatName !== '-' ? rawCatName : `Etapa ${++unnamedCatIdx}`;
+    categoryMap.set(catId, {
+      id: gi.id ?? null,
+      categoryId: catId,
+      name: catName,
+      graderaw: typeof gi.graderaw === 'number' && !Number.isNaN(gi.graderaw) ? gi.graderaw : null,
+      gradeformatted: formatted,
+      grademin: gi.grademin ?? null,
+      grademax: gi.grademax ?? null,
+      percentageformatted: cleanGradeStr(gi.percentageformatted),
+      hasGrade: (typeof gi.graderaw === 'number' && !Number.isNaN(gi.graderaw)) || (formatted !== '-' && formatted !== '')
+    });
+  }
+
+  const individualItems = [];
+  for (const gi of items) {
+    if (!gi || (gi.itemtype !== 'mod' && gi.itemtype !== 'manual')) continue;
+    const formatted = cleanGradeStr(gi.gradeformatted);
+    const rawNum = typeof gi.graderaw === 'number' && !Number.isNaN(gi.graderaw) ? gi.graderaw : null;
+    const hasGrade = rawNum !== null || (formatted !== '-' && formatted !== '');
+    individualItems.push({
+      id: gi.id ?? null,
+      itemname: cleanGradeStr(gi.itemname || 'Avaliação') === '-' ? 'Avaliação' : cleanGradeStr(gi.itemname || 'Avaliação'),
+      itemtype: gi.itemtype,
+      itemmodule: gi.itemmodule || null,
+      cmid: gi.cmid ?? null,
+      categoryid: gi.categoryid !== null && gi.categoryid !== undefined ? Number(gi.categoryid) : null,
+      graderaw: rawNum,
+      gradeformatted: formatted,
+      grademin: gi.grademin ?? null,
+      grademax: gi.grademax ?? null,
+      percentageformatted: cleanGradeStr(gi.percentageformatted),
+      feedback: stripHtml(gi.feedback || ''),
+      gradedategraded: gi.gradedategraded || null,
+      isHidden: Boolean(gi.gradeishidden),
+      hasGrade
+    });
+  }
+
+  // Group individual items by categoryid preserving order of appearance
+  const groups = [];
+  const groupIndexByKey = new Map();
+
+  for (const item of individualItems) {
+    const key = item.categoryid !== null && Number.isFinite(item.categoryid) ? String(item.categoryid) : 'uncategorized';
+    if (!groupIndexByKey.has(key)) {
+      const catInfo = item.categoryid !== null ? categoryMap.get(item.categoryid) || null : null;
+      groupIndexByKey.set(key, groups.length);
+      groups.push({
+        key,
+        categoryId: item.categoryid,
+        groupName: catInfo?.name || 'Avaliações',
+        items: [],
+        subtotal: catInfo,
+        gradedCount: 0,
+        totalCount: 0,
+        sumGraded: null
+      });
+    }
+    const g = groups[groupIndexByKey.get(key)];
+    g.items.push(item);
+    g.totalCount += 1;
+    if (item.hasGrade) g.gradedCount += 1;
+    if (item.graderaw !== null) {
+      g.sumGraded = Math.round(((g.sumGraded || 0) + item.graderaw) * 100) / 100;
+    }
+  }
+
+  const moodleFormatted = courseItem ? cleanGradeStr(courseItem.gradeformatted) : '-';
+  const moodleRaw = courseItem && typeof courseItem.graderaw === 'number' && !Number.isNaN(courseItem.graderaw) ? courseItem.graderaw : null;
+  const hasOfficialFinal = moodleFormatted !== '-' && moodleFormatted !== '';
+
+  let accumulatedSum = null;
+  let gradedCount = 0;
+  for (const item of individualItems) {
+    if (item.hasGrade) gradedCount += 1;
+    if (item.graderaw !== null) {
+      accumulatedSum = Math.round(((accumulatedSum || 0) + item.graderaw) * 100) / 100;
+    }
+  }
+
+  const finalLabelRaw = courseItem ? cleanGradeStr(courseItem.itemname || '') : '';
+  const finalGrade = {
+    label: finalLabelRaw && finalLabelRaw !== '-' ? finalLabelRaw : 'Nota Final',
+    moodleRaw,
+    moodleFormatted,
+    hasOfficialFinal,
+    grademin: courseItem?.grademin ?? null,
+    grademax: courseItem?.grademax ?? null,
+    percentageformatted: courseItem ? cleanGradeStr(courseItem.percentageformatted) : '-',
+    accumulatedSum: gradedCount > 0 ? accumulatedSum : null,
+    gradedCount,
+    totalItemsCount: individualItems.length
+  };
+
+  return {
+    groups,
+    items: individualItems,
+    categoryTotals: [...categoryMap.values()],
+    finalGrade
+  };
+}
+
+function buildDemoGradeItems(courseId) {
+  const byCourse = {
+    101: [
+      { id: 9101, itemname: 'APS 01 - Namespaces e Cgroups', itemtype: 'mod', itemmodule: 'quiz', categoryid: 8101, graderaw: 9.0, gradeformatted: '9,00', grademin: 0, grademax: 10, percentageformatted: '90,00%' },
+      { id: 9102, itemname: 'Atividade Prática 01 - Dockerfile Alpine', itemtype: 'mod', itemmodule: 'assign', categoryid: 8101, graderaw: 9.5, gradeformatted: '9,50', grademin: 0, grademax: 10, percentageformatted: '95,00%', feedback: 'Imagem enxuta e multi-stage bem aplicado.' },
+      { id: 9100, itemname: 'VA1', itemtype: 'category', iteminstance: 8101, graderaw: 9.25, gradeformatted: '9,25', grademin: 0, grademax: 10, percentageformatted: '92,50%' },
+      { id: 9103, itemname: 'Atividade Prática 02 - Redes Bridge e Proxy', itemtype: 'mod', itemmodule: 'assign', categoryid: 8102, graderaw: 9.8, gradeformatted: '9,80', grademin: 0, grademax: 10, percentageformatted: '98,00%', feedback: 'Excelente organização do docker-compose.' },
+      { id: 9104, itemname: 'Projeto Prático - Deploy no ZimaOS', itemtype: 'mod', itemmodule: 'assign', categoryid: 8102, graderaw: null, gradeformatted: '-', grademin: 0, grademax: 10, percentageformatted: '-' },
+      { id: 9105, itemname: 'VA2', itemtype: 'category', iteminstance: 8102, graderaw: 9.8, gradeformatted: '9,80', grademin: 0, grademax: 10, percentageformatted: '98,00%' },
+      { id: 9199, itemname: 'Média Final', itemtype: 'course', iteminstance: 101, graderaw: 9.2, gradeformatted: '9,20', grademin: 0, grademax: 10, percentageformatted: '92,00%' }
+    ],
+    102: [
+      { id: 9201, itemname: 'Lista 01 - Princípios SOLID', itemtype: 'mod', itemmodule: 'assign', categoryid: 8201, graderaw: 8.0, gradeformatted: '8,00', grademin: 0, grademax: 10, percentageformatted: '80,00%' },
+      { id: 9202, itemname: '1ª VA - Diagramas e Arquitetura', itemtype: 'mod', itemmodule: 'quiz', categoryid: 8201, graderaw: 9.0, gradeformatted: '9,00', grademin: 0, grademax: 10, percentageformatted: '90,00%' },
+      { id: 9200, itemname: 'VA1', itemtype: 'category', iteminstance: 8201, graderaw: 8.5, gradeformatted: '8,50', grademin: 0, grademax: 10, percentageformatted: '85,00%' },
+      { id: 9203, itemname: 'Lista 04 - Strategy, Observer e Factory', itemtype: 'mod', itemmodule: 'assign', categoryid: 8202, graderaw: null, gradeformatted: '-', grademin: 0, grademax: 10, percentageformatted: '-' },
+      { id: 9299, itemname: 'Média Final', itemtype: 'course', iteminstance: 102, graderaw: 8.5, gradeformatted: '8,50', grademin: 0, grademax: 10, percentageformatted: '85,00%' }
+    ],
+    103: [
+      { id: 9301, itemname: 'Lab SQL 01 - Normalização e Índices', itemtype: 'mod', itemmodule: 'assign', categoryid: 8301, graderaw: 9.5, gradeformatted: '9,50', grademin: 0, grademax: 10, percentageformatted: '95,00%' },
+      { id: 9302, itemname: '1ª VA - Modelagem Avançada', itemtype: 'mod', itemmodule: 'quiz', categoryid: 8301, graderaw: 9.5, gradeformatted: '9,50', grademin: 0, grademax: 10, percentageformatted: '95,00%' },
+      { id: 9300, itemname: 'VA1', itemtype: 'category', iteminstance: 8301, graderaw: 9.5, gradeformatted: '9,50', grademin: 0, grademax: 10, percentageformatted: '95,00%' },
+      { id: 9399, itemname: 'Média Final', itemtype: 'course', iteminstance: 103, graderaw: 9.5, gradeformatted: '9,50', grademin: 0, grademax: 10, percentageformatted: '95,00%' }
+    ],
+    104: [
+      { id: 9401, itemname: 'Lab 01 - Sub-redes e VLANs', itemtype: 'mod', itemmodule: 'assign', categoryid: 8401, graderaw: 7.8, gradeformatted: '7,80', grademin: 0, grademax: 10, percentageformatted: '78,00%' },
+      { id: 9402, itemname: 'Questionário - WireGuard e Zero Trust', itemtype: 'mod', itemmodule: 'quiz', categoryid: 8401, graderaw: null, gradeformatted: '-', grademin: 0, grademax: 10, percentageformatted: '-' },
+      { id: 9400, itemname: 'VA1', itemtype: 'category', iteminstance: 8401, graderaw: null, gradeformatted: '-', grademin: 0, grademax: 10, percentageformatted: '-' },
+      { id: 9499, itemname: 'Média Final', itemtype: 'course', iteminstance: 104, graderaw: null, gradeformatted: '-', grademin: 0, grademax: 10, percentageformatted: '-' }
+    ],
+    105: [
+      { id: 9501, itemname: 'Notebook 01 - Regressão Linear', itemtype: 'mod', itemmodule: 'assign', categoryid: 8501, graderaw: 8.6, gradeformatted: '8,60', grademin: 0, grademax: 10, percentageformatted: '86,00%' },
+      { id: 9502, itemname: 'Prova 1ª VA - Aprendizado Supervisionado', itemtype: 'mod', itemmodule: 'quiz', categoryid: 8501, graderaw: 9.2, gradeformatted: '9,20', grademin: 0, grademax: 10, percentageformatted: '92,00%' },
+      { id: 9500, itemname: 'VA1', itemtype: 'category', iteminstance: 8501, graderaw: 8.9, gradeformatted: '8,90', grademin: 0, grademax: 10, percentageformatted: '89,00%' },
+      { id: 9599, itemname: 'Média Final', itemtype: 'course', iteminstance: 105, graderaw: 8.9, gradeformatted: '8,90', grademin: 0, grademax: 10, percentageformatted: '89,00%' }
+    ]
+  };
+  return byCourse[Number(courseId)] || byCourse[101];
+}
+
 /**
  * Helper to strip HTML tags for clean summaries while keeping line breaks
  */
@@ -335,8 +495,9 @@ function buildDemoDashboard() {
       enddate: nowSec + 60 * day,
       isfavourite: true,
       categoryname: '2026/2 - Semestre Atual',
-      currentGrade: '9.2 / 10.0',
-      currentPercentage: '92%'
+      currentGrade: '9,20',
+      currentPercentage: '92,00%',
+      gradeSummary: buildCourseGradeSummary(buildDemoGradeItems(101))
     },
     {
       id: 102,
@@ -348,8 +509,9 @@ function buildDemoDashboard() {
       enddate: nowSec + 60 * day,
       isfavourite: true,
       categoryname: '2026/2 - Semestre Atual',
-      currentGrade: '8.5 / 10.0',
-      currentPercentage: '85%'
+      currentGrade: '8,50',
+      currentPercentage: '85,00%',
+      gradeSummary: buildCourseGradeSummary(buildDemoGradeItems(102))
     },
     {
       id: 103,
@@ -361,8 +523,9 @@ function buildDemoDashboard() {
       enddate: nowSec + 60 * day,
       isfavourite: false,
       categoryname: '2026/2 - Semestre Atual',
-      currentGrade: '9.5 / 10.0',
-      currentPercentage: '95%'
+      currentGrade: '9,50',
+      currentPercentage: '95,00%',
+      gradeSummary: buildCourseGradeSummary(buildDemoGradeItems(103))
     },
     {
       id: 104,
@@ -374,8 +537,9 @@ function buildDemoDashboard() {
       enddate: nowSec + 60 * day,
       isfavourite: false,
       categoryname: '2026/2 - Semestre Atual',
-      currentGrade: '7.8 / 10.0',
-      currentPercentage: '78%'
+      currentGrade: null,
+      currentPercentage: null,
+      gradeSummary: buildCourseGradeSummary(buildDemoGradeItems(104))
     },
     {
       id: 105,
@@ -387,8 +551,9 @@ function buildDemoDashboard() {
       enddate: nowSec + 60 * day,
       isfavourite: true,
       categoryname: '2026/2 - Semestre Atual',
-      currentGrade: '8.9 / 10.0',
-      currentPercentage: '89%'
+      currentGrade: '8,90',
+      currentPercentage: '89,00%',
+      gradeSummary: buildCourseGradeSummary(buildDemoGradeItems(105))
     }
   ];
 
@@ -1103,11 +1268,12 @@ async function syncFromMoodle() {
 
     if (gradesSettled.status === 'fulfilled' && gradesSettled.value?.usergrades?.[0]?.gradeitems) {
       const items = gradesSettled.value.usergrades[0].gradeitems;
-      const courseTotal = items.find(i => i.itemtype === 'course');
+      const gradeSummary = buildCourseGradeSummary(items);
       courseGradesMap.set(cid, {
-        currentGrade: courseTotal?.gradeformatted && courseTotal.gradeformatted !== '-' ? stripHtml(courseTotal.gradeformatted) : null,
-        currentPercentage: courseTotal?.percentageformatted && courseTotal.percentageformatted !== '-' ? stripHtml(courseTotal.percentageformatted) : null,
-        items
+        currentGrade: gradeSummary.finalGrade.hasOfficialFinal ? gradeSummary.finalGrade.moodleFormatted : null,
+        currentPercentage: gradeSummary.finalGrade.percentageformatted !== '-' ? gradeSummary.finalGrade.percentageformatted : null,
+        items,
+        gradeSummary
       });
     }
   });
@@ -1149,6 +1315,7 @@ async function syncFromMoodle() {
       categoryname: c.categoryname || (c.category ? `Categoria #${c.category}` : 'Graduacão / Faculdade'),
       currentGrade: gInfo.currentGrade || null,
       currentPercentage: gInfo.currentPercentage || null,
+      gradeSummary: gInfo.gradeSummary || buildCourseGradeSummary([]),
       modulesCount
     };
     courseById.set(cid, obj);
@@ -1650,6 +1817,22 @@ function serveStatic(req, res, pathname) {
   fs.createReadStream(fullPath).pipe(res);
 }
 
+function hydrateDashboardGrades(dash) {
+  if (!dash || !Array.isArray(dash.courses)) return dash;
+  const courses = dash.courses.map(c => {
+    if (c.gradeSummary && Array.isArray(c.gradeSummary.groups)) return c;
+    const cachedDetail = cache.coursesDetail?.[String(c.id)] || cache.coursesDetail?.[Number(c.id)];
+    const rawItems = cachedDetail?.grades?.items || cachedDetail?.grades || [];
+    const gradeSummary = buildCourseGradeSummary(Array.isArray(rawItems) ? rawItems : []);
+    return {
+      ...c,
+      currentGrade: c.currentGrade || (gradeSummary.finalGrade.hasOfficialFinal ? gradeSummary.finalGrade.moodleFormatted : null),
+      gradeSummary
+    };
+  });
+  return { ...dash, courses };
+}
+
 /**
  * Main HTTP Server
  */
@@ -1680,7 +1863,7 @@ const server = http.createServer(async (req, res) => {
           // If live sync fails and we have cache, return cache with error warning
           if (cache.dashboard) {
             return sendJson(res, 200, {
-              ...cache.dashboard,
+              ...hydrateDashboardGrades(cache.dashboard),
               syncWarning: err.message
             });
           }
@@ -1694,7 +1877,7 @@ const server = http.createServer(async (req, res) => {
       if (cache.dashboard.isDemo) {
         return sendJson(res, 200, buildDemoDashboard());
       }
-      const data = await syncFromMoodle().catch(() => cache.dashboard);
+      const data = await syncFromMoodle().catch(() => hydrateDashboardGrades(cache.dashboard));
       return sendJson(res, 200, data);
     }
 
@@ -1715,11 +1898,27 @@ const server = http.createServer(async (req, res) => {
       if (!baseUrl || !wstoken || store.config.demoMode) {
         const demo = buildDemoDashboard();
         const sections = demo.demoCourseContents?.[courseId] || demo.demoCourseContents?.[101] || [];
+        const rawDemoGrades = buildDemoGradeItems(courseId);
+        const demoGradeSummary = buildCourseGradeSummary(rawDemoGrades);
         return sendJson(res, 200, {
           courseId,
           isDemo: true,
           sections,
-          grades: null
+          grades: rawDemoGrades.map(gi => ({
+            id: gi.id,
+            itemname: cleanGradeStr(gi.itemname),
+            itemtype: gi.itemtype,
+            itemmodule: gi.itemmodule || null,
+            cmid: gi.cmid || null,
+            categoryid: gi.categoryid || null,
+            graderaw: gi.graderaw ?? null,
+            gradeformatted: cleanGradeStr(gi.gradeformatted),
+            grademin: gi.grademin ?? null,
+            grademax: gi.grademax ?? null,
+            percentageformatted: cleanGradeStr(gi.percentageformatted),
+            feedback: stripHtml(gi.feedback || '')
+          })),
+          gradeSummary: demoGradeSummary
         });
       }
 
@@ -1806,27 +2005,34 @@ const server = http.createServer(async (req, res) => {
         })
       }));
 
-      const grades =
+      const rawGradeItems =
         gradesRes.status === 'fulfilled' && gradesRes.value?.usergrades?.[0]?.gradeitems
-          ? gradesRes.value.usergrades[0].gradeitems.map(gi => ({
-              id: gi.id,
-              itemname: stripHtml(gi.itemname || (gi.itemtype === 'course' ? 'Média / Total da Matéria' : 'Item')),
-              itemtype: gi.itemtype,
-              itemmodule: gi.itemmodule,
-              cmid: gi.cmid,
-              gradeformatted: stripHtml(gi.gradeformatted || '-'),
-              grademin: gi.grademin,
-              grademax: gi.grademax,
-              percentageformatted: stripHtml(gi.percentageformatted || '-'),
-              feedback: stripHtml(gi.feedback || '')
-            }))
+          ? gradesRes.value.usergrades[0].gradeitems
           : [];
+
+      const gradeSummary = buildCourseGradeSummary(rawGradeItems);
+
+      const grades = rawGradeItems.map(gi => ({
+        id: gi.id,
+        itemname: cleanGradeStr(gi.itemname || (gi.itemtype === 'course' ? 'Média / Total da Matéria' : 'Item')),
+        itemtype: gi.itemtype,
+        itemmodule: gi.itemmodule,
+        cmid: gi.cmid,
+        categoryid: gi.categoryid ?? null,
+        graderaw: typeof gi.graderaw === 'number' ? gi.graderaw : null,
+        gradeformatted: cleanGradeStr(gi.gradeformatted || '-'),
+        grademin: gi.grademin ?? null,
+        grademax: gi.grademax ?? null,
+        percentageformatted: cleanGradeStr(gi.percentageformatted || '-'),
+        feedback: stripHtml(gi.feedback || '')
+      }));
 
       return sendJson(res, 200, {
         courseId,
         isDemo: false,
         sections,
-        grades
+        grades,
+        gradeSummary
       });
     }
 

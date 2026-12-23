@@ -3,95 +3,125 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Faculdade Hub — Moodle Mobile Dashboard (ZimaOS)</title>
+  <title>Faculdade Hub — Painel Acadêmico</title>
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <div class="app-layout">
     <!-- Sidebar -->
-    <aside class="sidebar" id="sidebar">
+    <aside class="sidebar" id="sidebar" aria-label="Navegação principal">
       <div class="sidebar-brand">
         <img src="/icon.svg" alt="Faculdade Hub" class="brand-logo" />
         <div>
           <div class="brand-title">Faculdade Hub</div>
-          <div class="brand-subtitle">Moodle Mobile API • ZimaOS</div>
+          <div class="brand-subtitle">Moodle API / ZimaOS</div>
         </div>
       </div>
 
-      <nav class="sidebar-nav">
-        <div class="nav-section-label">Painel Acadêmico</div>
-        <button class="nav-item active" data-view="dashboard">
+      <nav class="sidebar-nav" aria-label="Seções do painel">
+        <div class="nav-section-label">Painel acadêmico</div>
+
+        <button type="button" class="nav-item active" data-view="dashboard">
           <span class="nav-item-left">
-            <span class="nav-icon">📊</span>
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+            </span>
             <span>Visão Geral</span>
           </span>
           <span class="nav-badge" id="nav-badge-dashboard">0</span>
         </button>
 
-        <button class="nav-item" data-view="tasks">
+        <button type="button" class="nav-item" data-view="tasks">
           <span class="nav-item-left">
-            <span class="nav-icon">📋</span>
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </span>
             <span>Todas</span>
           </span>
           <span class="nav-badge danger" id="nav-badge-tasks">0</span>
         </button>
 
-        <button class="nav-item" data-view="aps">
+        <button type="button" class="nav-item" data-view="aps">
           <span class="nav-item-left">
-            <span class="nav-icon">📝</span>
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6"/><path d="M9 11h6"/></svg>
+            </span>
             <span>APs / Questionários</span>
           </span>
           <span class="nav-badge warning" id="nav-badge-aps">0</span>
         </button>
 
-        <button class="nav-item" data-view="assignments">
+        <button type="button" class="nav-item" data-view="assignments">
           <span class="nav-item-left">
-            <span class="nav-icon">📤</span>
-            <span>Atividades & Trabalhos</span>
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            </span>
+            <span>Atividades e Trabalhos</span>
           </span>
           <span class="nav-badge" id="nav-badge-assignments">0</span>
         </button>
 
-        <button class="nav-item" data-view="courses">
+        <button type="button" class="nav-item" data-view="courses">
           <span class="nav-item-left">
-            <span class="nav-icon">📚</span>
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            </span>
             <span>Minhas Matérias</span>
           </span>
           <span class="nav-badge" id="nav-badge-courses">0</span>
         </button>
 
-        <button class="nav-item" data-view="calendar">
+        <button type="button" class="nav-item" data-view="boletim">
           <span class="nav-item-left">
-            <span class="nav-icon">📅</span>
-            <span>Calendário & Prazos</span>
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16v-5"/><path d="M12 16V8"/><path d="M17 16v-3"/></svg>
+            </span>
+            <span>Boletim</span>
+          </span>
+          <span class="nav-badge" id="nav-badge-boletim">0</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="calendar">
+          <span class="nav-item-left">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </span>
+            <span>Calendário e Prazos</span>
           </span>
         </button>
 
-        <button class="nav-item" data-view="notifications">
+        <button type="button" class="nav-item" data-view="notifications">
           <span class="nav-item-left">
-            <span class="nav-icon">🔔</span>
-            <span>Notificações & Alertas</span>
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            </span>
+            <span>Notificações</span>
           </span>
           <span class="nav-badge warning" id="nav-badge-notifications">0</span>
         </button>
 
-        <button class="nav-item" data-view="hidden">
+        <button type="button" class="nav-item" data-view="hidden">
           <span class="nav-item-left">
-            <span class="nav-icon">🙈</span>
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </span>
             <span>Itens Ocultos</span>
           </span>
           <span class="nav-badge" id="nav-badge-hidden">0</span>
         </button>
 
-        <div class="nav-section-label">Integração & Ferramentas</div>
-        <button class="nav-item" data-view="tokens">
+        <div class="nav-section-label">Integração</div>
+
+        <button type="button" class="nav-item" data-view="tokens">
           <span class="nav-item-left">
-            <span class="nav-icon">🔑</span>
-            <span>Menu de Tokens & API</span>
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+            </span>
+            <span>Tokens e API</span>
           </span>
           <span class="nav-badge" id="nav-badge-tokens">API</span>
         </button>
@@ -100,30 +130,36 @@
       <!-- Quick Auth Export Widget in Sidebar -->
       <div class="sidebar-token-card">
         <div class="sidebar-token-header">
-          <span>🔑 Credenciais API</span>
-          <button class="btn btn-sm" id="btn-sidebar-reveal-token" title="Mostrar/Ocultar Token">👁️</button>
+          <span>Credenciais API</span>
+          <button type="button" class="btn btn-sm btn-icon" id="btn-sidebar-reveal-token" aria-label="Mostrar ou ocultar token" title="Mostrar ou ocultar token">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
         </div>
         <div class="sidebar-token-preview" id="sidebar-token-preview">Não configurado</div>
-        <div style="display:flex; gap:6px;">
-          <button class="btn btn-primary btn-sm btn-block" id="btn-sidebar-export-auth" title="Baixar arquivo JSON completo com endpoint, token e autenticação">
-            💾 Salvar Arquivo Auth
+        <div class="sidebar-token-actions">
+          <button type="button" class="btn btn-primary btn-sm btn-block" id="btn-sidebar-export-auth" title="Baixar arquivo JSON com endpoint e token">
+            Salvar Auth
           </button>
-          <button class="btn btn-sm" id="btn-sidebar-open-tokens" title="Gerenciar Tokens & Credenciais">⚙️</button>
+          <button type="button" class="btn btn-sm btn-icon" id="btn-sidebar-open-tokens" aria-label="Abrir gerenciamento de tokens" title="Gerenciar tokens">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
         </div>
       </div>
 
       <div class="sidebar-footer">
         <div class="user-pill">
-          <div class="user-avatar" id="sidebar-user-avatar">🎓</div>
+          <div class="user-avatar" id="sidebar-user-avatar">FH</div>
           <div class="user-meta">
             <div class="user-name" id="sidebar-user-name">Carregando...</div>
             <div class="user-status">
-              <span class="status-dot" id="sidebar-status-dot"></span>
+              <span class="status-indicator" id="sidebar-status-dot" aria-hidden="true"></span>
               <span id="sidebar-status-text">Conectando...</span>
             </div>
           </div>
         </div>
-        <button class="btn btn-sm" id="btn-theme-toggle" title="Alternar Tema Claro/Escuro">🌓</button>
+        <button type="button" class="btn btn-sm btn-icon" id="btn-theme-toggle" aria-label="Alternar tema claro e escuro" title="Alternar tema">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
       </div>
     </aside>
 
@@ -132,29 +168,34 @@
       <!-- Topbar -->
       <header class="topbar">
         <div class="topbar-left">
-          <button class="mobile-menu-btn" id="btn-mobile-menu">☰</button>
+          <button type="button" class="mobile-menu-btn" id="btn-mobile-menu" aria-label="Abrir menu de navegação">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
           <div class="page-heading">
-            <h1 id="page-title">Visão Geral Acadêmica</h1>
-            <p id="page-subtitle">Acompanhe tudo o que falta entregar, conteúdos das matérias e avisos do Moodle</p>
+            <h1 id="page-title">Visão Geral</h1>
+            <p id="page-subtitle">Entregas pendentes, notas das matérias e avisos do Moodle</p>
           </div>
         </div>
 
         <div class="topbar-actions">
           <div class="search-box">
-            <span class="search-box-icon">🔍</span>
-            <input type="text" id="global-search" placeholder="Buscar tarefa, matéria, PDF..." />
+            <label for="global-search" class="sr-only">Buscar tarefa, matéria ou PDF</label>
+            <span class="search-box-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            </span>
+            <input type="search" id="global-search" placeholder="Buscar tarefa, matéria, PDF..." />
           </div>
 
-          <button class="btn" id="btn-top-export-auth" title="Salvar arquivo JSON com endpoint, wstoken e dados de autenticação do Moodle">
-            💾 Salvar Auth JSON
+          <button type="button" class="btn" id="btn-top-export-auth" title="Salvar arquivo JSON com endpoint, wstoken e dados de autenticação">
+            Auth JSON
           </button>
 
-          <button class="btn" id="btn-new-custom-task" title="Adicionar lembrete, prova ou tarefa pessoal">
-            ➕ Nova Tarefa
+          <button type="button" class="btn" id="btn-new-custom-task" title="Adicionar lembrete, prova ou tarefa pessoal">
+            Nova Tarefa
           </button>
 
-          <button class="btn btn-primary" id="btn-sync-moodle">
-            🔄 Sincronizar Moodle
+          <button type="button" class="btn btn-primary" id="btn-sync-moodle">
+            Sincronizar
           </button>
         </div>
       </header>
@@ -167,128 +208,132 @@
   </div>
 
   <!-- Modal: Setup / Connect Moodle API Token -->
-  <div class="modal-backdrop" id="modal-setup">
+  <div class="modal-backdrop" id="modal-setup" role="dialog" aria-modal="true" aria-labelledby="modal-setup-title">
     <div class="modal-box">
       <div class="modal-header">
-        <h3>🔑 Conectar ao Moodle Mobile API</h3>
-        <button class="btn btn-sm" onclick="closeModal('modal-setup')">✕</button>
+        <h3 id="modal-setup-title">Conectar ao Moodle Mobile API</h3>
+        <button type="button" class="btn btn-sm btn-icon" aria-label="Fechar janela" onclick="closeModal('modal-setup')">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <div class="modal-body">
-        <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:16px;">
-          Cole a URL do Moodle da sua faculdade e o seu <strong>Token da API (wstoken)</strong> ou string <code>moodlemobile://token=...</code>. Os dados ficam salvos no volume persistente do seu Docker / ZimaOS.
+        <p class="modal-lead">
+          Informe a URL do Moodle da faculdade e seu <strong>Token da API (wstoken)</strong> ou string <code>moodlemobile://token=...</code>. Os dados ficam salvos no volume persistente do Docker / ZimaOS.
         </p>
 
         <div class="form-group">
-          <label>URL do Moodle da Faculdade</label>
-          <input type="text" id="setup-moodle-url" placeholder="Ex: https://moodle.faculdade.edu.br" />
+          <label for="setup-moodle-url">URL do Moodle da faculdade</label>
+          <input type="url" id="setup-moodle-url" placeholder="https://moodle.faculdade.edu.br" />
         </div>
 
         <div class="form-group">
-          <label>Token da API (WSToken de 32 caracteres OU link moodlemobile://token=...)</label>
-          <input type="text" id="setup-wstoken" placeholder="Ex: a1b2c3d4e5f60123456789abcdef0123" />
+          <label for="setup-wstoken">Token da API (wstoken ou link moodlemobile://)</label>
+          <input type="text" id="setup-wstoken" placeholder="a1b2c3d4e5f60123456789abcdef0123" />
         </div>
 
         <div class="form-group">
-          <label>Private Token (Opcional — extraído automaticamente se você colar link moodlemobile://)</label>
-          <input type="text" id="setup-privatetoken" placeholder="Opcional" />
+          <label for="setup-privatetoken">Private token (opcional)</label>
+          <input type="text" id="setup-privatetoken" placeholder="Extraído automaticamente de links moodlemobile://" />
         </div>
 
         <div class="form-group">
-          <label>Nome / Identificação deste Token no Cofre</label>
-          <input type="text" id="setup-token-label" placeholder="Ex: Token Principal Faculdade (Moodle Mobile)" />
+          <label for="setup-token-label">Identificação deste token no cofre</label>
+          <input type="text" id="setup-token-label" placeholder="Token Principal Faculdade (Moodle Mobile)" />
         </div>
 
-        <details style="margin-top:12px; background:var(--bg-elevated); padding:12px 14px; border-radius:var(--radius-md); border:1px solid var(--border-subtle);">
-          <summary style="cursor:pointer; font-size:0.83rem; font-weight:600; color:var(--accent-cyan);">
-            💡 Ou gerar Token automaticamente com Usuário e Senha do Moodle
-          </summary>
-          <div style="margin-top:12px; display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <details class="modal-disclosure">
+          <summary>Gerar token automaticamente com usuário e senha</summary>
+          <div class="form-grid-2" style="margin-top:12px;">
             <div class="form-group" style="margin-bottom:0;">
-              <label>Usuário / RA / Matrícula</label>
-              <input type="text" id="setup-login-user" placeholder="Seu usuário" />
+              <label for="setup-login-user">Usuário / RA / matrícula</label>
+              <input type="text" id="setup-login-user" autocomplete="username" placeholder="Seu usuário" />
             </div>
             <div class="form-group" style="margin-bottom:0;">
-              <label>Senha do Moodle</label>
-              <input type="password" id="setup-login-pass" placeholder="Sua senha" />
+              <label for="setup-login-pass">Senha do Moodle</label>
+              <input type="password" id="setup-login-pass" autocomplete="current-password" placeholder="Sua senha" />
             </div>
           </div>
-          <button class="btn btn-cyan btn-sm" style="margin-top:10px;" id="btn-generate-token-login">
-            ⚡ Gerar Token via login/token.php
+          <button type="button" class="btn btn-sm" style="margin-top:12px;" id="btn-generate-token-login">
+            Gerar token via login/token.php
           </button>
         </details>
       </div>
       <div class="modal-footer">
-        <button class="btn" onclick="closeModal('modal-setup')">Cancelar</button>
-        <button class="btn btn-primary" id="btn-save-setup">💾 Salvar & Sincronizar Agora</button>
+        <button type="button" class="btn" onclick="closeModal('modal-setup')">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="btn-save-setup">Salvar e sincronizar</button>
       </div>
     </div>
   </div>
 
   <!-- Modal: Create Custom Personal Task / Exam -->
-  <div class="modal-backdrop" id="modal-custom-task">
+  <div class="modal-backdrop" id="modal-custom-task" role="dialog" aria-modal="true" aria-labelledby="modal-ct-title">
     <div class="modal-box">
       <div class="modal-header">
-        <h3>➕ Adicionar Tarefa, Prova ou Meta de Estudo</h3>
-        <button class="btn btn-sm" onclick="closeModal('modal-custom-task')">✕</button>
+        <h3 id="modal-ct-title">Adicionar tarefa ou meta de estudo</h3>
+        <button type="button" class="btn btn-sm btn-icon" aria-label="Fechar janela" onclick="closeModal('modal-custom-task')">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <div class="modal-body">
         <div class="form-group">
-          <label>Título da Atividade / Prova / Entrega</label>
-          <input type="text" id="ct-title" placeholder="Ex: Estudar para Prova P1 de Arquitetura de Containers" />
+          <label for="ct-title">Título da atividade, prova ou entrega</label>
+          <input type="text" id="ct-title" placeholder="Ex: Estudar para Prova P1 de Arquitetura" />
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+        <div class="form-grid-2">
           <div class="form-group">
-            <label>Matéria Vinculada</label>
+            <label for="ct-course">Matéria vinculada</label>
             <select id="ct-course"></select>
           </div>
           <div class="form-group">
-            <label>Tipo</label>
+            <label for="ct-type">Tipo</label>
             <select id="ct-type">
-              <option value="Prova / Exame">📝 Prova / Exame</option>
-              <option value="Trabalho / Projeto">💻 Trabalho / Projeto</option>
-              <option value="Resumo / Leitura">📖 Resumo / Leitura</option>
-              <option value="Exercício / Lista">✍️ Exercício / Lista</option>
-              <option value="Meta Pessoal">🎯 Meta Pessoal</option>
+              <option value="Prova / Exame">Prova / Exame</option>
+              <option value="Trabalho / Projeto">Trabalho / Projeto</option>
+              <option value="Resumo / Leitura">Resumo / Leitura</option>
+              <option value="Exercício / Lista">Exercício / Lista</option>
+              <option value="Meta Pessoal">Meta Pessoal</option>
             </select>
           </div>
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+        <div class="form-grid-2">
           <div class="form-group">
-            <label>Data e Hora Limite (Opcional)</label>
+            <label for="ct-due">Data e hora limite (opcional)</label>
             <input type="datetime-local" id="ct-due" />
           </div>
           <div class="form-group">
-            <label>Prioridade</label>
+            <label for="ct-priority">Prioridade</label>
             <select id="ct-priority">
-              <option value="urgent">🔴 Urgente / Alta</option>
-              <option value="high" selected>🟠 Importante</option>
-              <option value="medium">🔵 Normal</option>
-              <option value="low">⚪ Baixa</option>
+              <option value="urgent">Urgente / Alta</option>
+              <option value="high" selected>Importante</option>
+              <option value="medium">Normal</option>
+              <option value="low">Baixa</option>
             </select>
           </div>
         </div>
         <div class="form-group">
-          <label>Anotações / Checklist / Links</label>
+          <label for="ct-notes">Anotações ou links</label>
           <textarea id="ct-notes" rows="3" placeholder="Detalhes do que precisa ser feito..."></textarea>
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn" onclick="closeModal('modal-custom-task')">Cancelar</button>
-        <button class="btn btn-primary" id="btn-save-custom-task">✅ Criar Tarefa</button>
+        <button type="button" class="btn" onclick="closeModal('modal-custom-task')">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="btn-save-custom-task">Criar tarefa</button>
       </div>
     </div>
   </div>
 
   <!-- Modal: File / Content / Forum / Task Inspector -->
-  <div class="modal-backdrop" id="modal-viewer">
+  <div class="modal-backdrop" id="modal-viewer" role="dialog" aria-modal="true" aria-labelledby="viewer-title">
     <div class="modal-box modal-xl">
       <div class="modal-header">
-        <h3 id="viewer-title">Visualizador de Conteúdo</h3>
-        <div style="display:flex; gap:8px;">
+        <h3 id="viewer-title">Visualizador de conteúdo</h3>
+        <div class="modal-header-actions">
           <a href="#" target="_blank" rel="noopener" class="btn btn-sm btn-primary" id="viewer-external-btn" style="display:none;">
-            ↗ Abrir / Baixar
+            Baixar arquivo
           </a>
-          <button class="btn btn-sm" onclick="closeModal('modal-viewer')">✕</button>
+          <button type="button" class="btn btn-sm btn-icon" aria-label="Fechar visualizador" onclick="closeModal('modal-viewer')">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
         </div>
       </div>
       <div class="modal-body" id="viewer-body" style="padding:0; display:flex; flex-direction:column;">
@@ -298,23 +343,25 @@
   </div>
 
   <!-- Modal: Respond / Submit Pending Activity Directly -->
-  <div class="modal-backdrop" id="modal-respond">
+  <div class="modal-backdrop" id="modal-respond" role="dialog" aria-modal="true" aria-labelledby="respond-modal-title">
     <div class="modal-box modal-xl" style="height:auto; max-height:92vh;">
       <div class="modal-header">
-        <h3 id="respond-modal-title">✍️ Responder Atividade</h3>
-        <button class="btn btn-sm" onclick="closeModal('modal-respond')">✕</button>
+        <h3 id="respond-modal-title">Responder atividade</h3>
+        <button type="button" class="btn btn-sm btn-icon" aria-label="Fechar janela" onclick="closeModal('modal-respond')">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <div class="modal-body" id="respond-modal-body">
         <!-- Rendered dynamically by app.js -->
       </div>
       <div class="modal-footer" id="respond-modal-footer">
-        <button class="btn" onclick="closeModal('modal-respond')">Fechar</button>
+        <button type="button" class="btn" onclick="closeModal('modal-respond')">Fechar</button>
       </div>
     </div>
   </div>
 
   <!-- Toast Container -->
-  <div class="toast-container" id="toast-container"></div>
+  <div class="toast-container" id="toast-container" role="status" aria-live="polite"></div>
 
   <script src="/app.js"></script>
 </body>
