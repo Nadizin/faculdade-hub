@@ -14,6 +14,9 @@ const state = {
   respondState: null,
   searchQuery: '',
   boletimFilter: 'all', // all | graded | pending
+  tasksSubTab: 'all', // all | aps | assignments | completed | its_over
+  tasksUrgency: 'all', // all | overdue | urgent | week | nodate
+  coursesSubTab: 'list', // list | boletim
   taskFilters: {
     bucket: 'todo',
     courseId: 'all',
@@ -23,6 +26,9 @@ const state = {
   courseFilter: 'active',
   notifFilter: 'all',
   calendarDate: new Date(),
+  calendarCourseId: 'all',
+  calendarShowOpens: false,
+  calendarHideDone: true,
   selectedCalendarDay: null,
   activeSnippetTab: 'url'
 };
@@ -331,8 +337,10 @@ function updateShellUI() {
 
   const activeCourses = (dash.courses || []).filter(c => !c.hidden);
 
-  document.getElementById('nav-badge-dashboard').textContent = dash.stats.pendingCount;
-  document.getElementById('nav-badge-tasks').textContent = dash.stats.pendingCount;
+  const dashBadge = document.getElementById('nav-badge-dashboard');
+  if (dashBadge) dashBadge.textContent = dash.stats.pendingCount;
+  const tasksBadge = document.getElementById('nav-badge-tasks');
+  if (tasksBadge) tasksBadge.textContent = dash.stats.pendingCount;
   const apsPending = (dash.tasks || []).filter(t => !t.hidden && !t.completed && t.urgency !== 'its_over' && t.type === 'quiz').length;
   const assignPending = (dash.tasks || []).filter(t => !t.hidden && !t.completed && t.urgency !== 'its_over' && ['assign', 'workshop', 'custom'].includes(t.type)).length;
   const apsBadge = document.getElementById('nav-badge-aps');
@@ -342,8 +350,14 @@ function updateShellUI() {
   const hiddenCoursesCount = (dash.courses || []).filter(c => c.hidden).length;
   const hiddenBadge = document.getElementById('nav-badge-hidden');
   if (hiddenBadge) hiddenBadge.textContent = (dash.stats.hiddenCount || 0) + hiddenCoursesCount;
-  document.getElementById('nav-badge-courses').textContent = dash.stats.totalCourses;
-  document.getElementById('nav-badge-notifications').textContent = dash.stats.unreadNotificationsCount;
+  const coursesBadge = document.getElementById('nav-badge-courses');
+  if (coursesBadge) coursesBadge.textContent = dash.stats.totalCourses;
+  const notifBadge = document.getElementById('nav-badge-notifications');
+  if (notifBadge) {
+    const unreadCount = dash.stats.unreadNotificationsCount || 0;
+    notifBadge.textContent = unreadCount;
+    notifBadge.style.display = unreadCount > 0 ? 'inline-flex' : 'none';
+  }
 
   const boletimBadge = document.getElementById('nav-badge-boletim');
   if (boletimBadge) {
@@ -374,7 +388,9 @@ function updateShellUI() {
 
   const activeToken = tok?.config?.wstoken || '';
   const tokenPreviewEl = document.getElementById('sidebar-token-preview');
-  tokenPreviewEl.textContent = activeToken ? maskToken(activeToken) : 'Configure seu token';
+  if (tokenPreviewEl) {
+    tokenPreviewEl.textContent = activeToken ? maskToken(activeToken) : 'Configure seu token';
+  }
 
   const ctCourse = document.getElementById('ct-course');
   if (ctCourse) {
@@ -385,32 +401,49 @@ function updateShellUI() {
 }
 
 function switchView(viewName, courseId = null) {
-  state.currentView = viewName;
+  let targetView = viewName;
+  if (viewName === 'aps') {
+    state.tasksSubTab = 'aps';
+    state.tasksUrgency = 'all';
+    targetView = 'tasks';
+  } else if (viewName === 'assignments') {
+    state.tasksSubTab = 'assignments';
+    state.tasksUrgency = 'all';
+    targetView = 'tasks';
+  } else if (viewName === 'its-over') {
+    state.tasksSubTab = 'its_over';
+    state.tasksUrgency = 'all';
+    targetView = 'tasks';
+  } else if (viewName === 'boletim') {
+    state.coursesSubTab = 'boletim';
+    targetView = 'courses';
+  }
+
+  state.currentView = targetView;
   if (courseId !== null) state.selectedCourseId = Number(courseId);
 
   document.querySelectorAll('.nav-item').forEach(btn => {
     const v = btn.getAttribute('data-view');
-    btn.classList.toggle('active', v === viewName || (viewName === 'course-detail' && v === 'courses'));
+    const isActive =
+      v === targetView ||
+      (targetView === 'course-detail' && v === 'courses');
+    btn.classList.toggle('active', isActive);
   });
 
   document.getElementById('sidebar')?.classList.remove('open');
 
   const headings = {
     dashboard: ['Visão Geral', 'Entregas pendentes, notas das matérias e avisos do Moodle'],
-    tasks: ['Todas as Atividades', 'Tarefas, APs, trabalhos e metas pessoais'],
-    aps: ['APs / Questionários', 'Provas e questionários organizados por prazo'],
-    assignments: ['Atividades e Trabalhos', 'Entregas, projetos e arquivos das matérias'],
-    'its-over': ["It's Over", 'Atividades encerradas sem envio aberto no Moodle'],
-    courses: ['Minhas Matérias', 'Materiais, PDFs, fóruns e notas por disciplina'],
+    tasks: ['Atividades', 'Todas as tarefas, APs, trabalhos, concluídas e prazos encerrados'],
+    courses: ['Matérias', 'Disciplinas ativas, materiais e boletim consolidado'],
     'course-detail': ['Detalhes da Matéria', 'Conteúdos essenciais, tarefas e boletim individual'],
-    boletim: ['Boletim', 'Notas consolidadas de cada matéria. Clique para ver avaliação por avaliação'],
-    calendar: ['Calendário e Prazos', 'Datas de abertura e encerramento das entregas'],
+    calendar: ['Calendário', 'Agenda cronológica de prazos e mini-calendário mensal'],
     notifications: ['Notificações', 'Alertas de prazo e mensagens do Moodle'],
     hidden: ['Itens Ocultos', 'Matérias e atividades removidas da visualização principal'],
     tokens: ['Tokens e API', 'Credenciais, endpoints e exportação de autenticação']
   };
 
-  const [title, sub] = headings[viewName] || headings.dashboard;
+  const [title, sub] = headings[targetView] || headings.dashboard;
   document.getElementById('page-title').textContent = title;
   document.getElementById('page-subtitle').textContent = sub;
 
@@ -426,17 +459,9 @@ function renderCurrentView() {
   if (state.currentView === 'dashboard') {
     renderDashboard(container);
   } else if (state.currentView === 'tasks') {
-    renderTasksView(container, 'all');
-  } else if (state.currentView === 'aps') {
-    renderTasksView(container, 'aps');
-  } else if (state.currentView === 'assignments') {
-    renderTasksView(container, 'assignments');
-  } else if (state.currentView === 'its-over') {
-    renderItsOverView(container);
+    renderTasksView(container);
   } else if (state.currentView === 'courses') {
     renderCoursesView(container);
-  } else if (state.currentView === 'boletim') {
-    renderBoletimView(container);
   } else if (state.currentView === 'course-detail') {
     renderCourseDetailView(container);
   } else if (state.currentView === 'calendar') {
@@ -660,7 +685,16 @@ function renderDashboard(container) {
 }
 
 function setTaskBucketAndGo(bucket) {
-  state.taskFilters.bucket = bucket;
+  if (bucket === 'completed') {
+    state.tasksSubTab = 'completed';
+    state.tasksUrgency = 'all';
+  } else if (bucket === 'overdue') {
+    state.tasksSubTab = 'all';
+    state.tasksUrgency = 'overdue';
+  } else {
+    state.tasksSubTab = 'all';
+    state.tasksUrgency = 'all';
+  }
   switchView('tasks');
 }
 window.setTaskBucketAndGo = setTaskBucketAndGo;
@@ -966,38 +1000,69 @@ async function deleteCustomTask(id) {
 }
 window.deleteCustomTask = deleteCustomTask;
 
-/* ------------------------- 2. Tasks Manager View ------------------------- */
+/* ------------------------- 2. Unified Atividades View ------------------------- */
 
-function renderTasksView(container, scope = 'all') {
+function setTasksSubTab(tab) {
+  state.tasksSubTab = tab;
+  if (tab === 'completed' || tab === 'its_over') {
+    state.tasksUrgency = 'all';
+  }
+  renderCurrentView();
+}
+window.setTasksSubTab = setTasksSubTab;
+
+function setTasksUrgency(urg) {
+  state.tasksUrgency = urg;
+  renderCurrentView();
+}
+window.setTasksUrgency = setTasksUrgency;
+
+function renderTasksView(container) {
   const dash = state.dashboard;
   const f = state.taskFilters;
+  const sub = state.tasksSubTab || 'all';
+  const urg = state.tasksUrgency || 'all';
   const q = state.searchQuery.trim().toLowerCase();
   const activeCourses = (dash.courses || []).filter(c => !c.hidden);
 
-  const activeBucket =
-    scope !== 'all' && (f.bucket === 'aps' || f.bucket === 'assignments') ? 'todo' : f.bucket;
+  const visibleTasks = (dash.tasks || []).filter(t => !t.hidden);
 
-  const scopedTasks = (dash.tasks || []).filter(t => {
-    if (t.hidden) return false;
-    if (scope === 'aps') return t.type === 'quiz';
-    if (scope === 'assignments') return ['assign', 'workshop', 'custom'].includes(t.type);
-    return true;
+  const subCounts = {
+    all: visibleTasks.filter(t => !t.completed && t.urgency !== 'its_over').length,
+    aps: visibleTasks.filter(t => !t.completed && t.urgency !== 'its_over' && t.type === 'quiz').length,
+    assignments: visibleTasks.filter(t => !t.completed && t.urgency !== 'its_over' && ['assign', 'workshop', 'custom'].includes(t.type)).length,
+    completed: visibleTasks.filter(t => t.completed).length,
+    its_over: visibleTasks.filter(t => !t.completed && t.urgency === 'its_over').length
+  };
+
+  const scopedTasks = visibleTasks.filter(t => {
+    if (sub === 'aps') return !t.completed && t.urgency !== 'its_over' && t.type === 'quiz';
+    if (sub === 'assignments') return !t.completed && t.urgency !== 'its_over' && ['assign', 'workshop', 'custom'].includes(t.type);
+    if (sub === 'completed') return t.completed;
+    if (sub === 'its_over') return !t.completed && t.urgency === 'its_over';
+    return !t.completed && t.urgency !== 'its_over';
   });
 
+  const urgCounts = {
+    all: scopedTasks.length,
+    overdue: scopedTasks.filter(t => t.urgency === 'overdue').length,
+    urgent: scopedTasks.filter(t => ['overdue', 'urgent_24h', 'urgent_48h'].includes(t.urgency)).length,
+    week: scopedTasks.filter(t => ['urgent_24h', 'urgent_48h', 'this_week'].includes(t.urgency)).length,
+    nodate: scopedTasks.filter(t => t.urgency === 'no_date').length
+  };
+
+  const isPendingTab = sub === 'all' || sub === 'aps' || sub === 'assignments';
+
   const filtered = scopedTasks.filter(t => {
-    if (activeBucket === 'todo' && (t.completed || t.urgency === 'its_over')) return false;
-    if (activeBucket === 'aps' && (t.completed || t.urgency === 'its_over' || t.type !== 'quiz')) return false;
-    if (activeBucket === 'assignments' && (t.completed || t.urgency === 'its_over' || !['assign', 'workshop', 'custom'].includes(t.type))) return false;
-    if (activeBucket === 'pending' && (t.completed || t.urgency === 'its_over')) return false;
-    if (activeBucket === 'overdue' && (t.completed || t.urgency !== 'overdue')) return false;
-    if (activeBucket === 'urgent' && (t.completed || !['overdue', 'urgent_24h', 'urgent_48h'].includes(t.urgency))) return false;
-    if (activeBucket === 'week' && (t.completed || !['urgent_24h', 'urgent_48h', 'this_week'].includes(t.urgency))) return false;
-    if (activeBucket === 'nodate' && (t.completed || t.urgency !== 'no_date')) return false;
-    if (activeBucket === 'its_over' && (t.completed || t.urgency !== 'its_over')) return false;
-    if (activeBucket === 'completed' && !t.completed) return false;
+    if (isPendingTab) {
+      if (urg === 'overdue' && t.urgency !== 'overdue') return false;
+      if (urg === 'urgent' && !['overdue', 'urgent_24h', 'urgent_48h'].includes(t.urgency)) return false;
+      if (urg === 'week' && !['urgent_24h', 'urgent_48h', 'this_week'].includes(t.urgency)) return false;
+      if (urg === 'nodate' && t.urgency !== 'no_date') return false;
+    }
 
     if (f.courseId !== 'all' && Number(t.courseId) !== Number(f.courseId)) return false;
-    if (scope === 'all' && f.type !== 'all' && t.type !== f.type) return false;
+    if (sub === 'all' && f.type !== 'all' && t.type !== f.type) return false;
 
     if (q) {
       const hay = `${t.title} ${t.courseAlias} ${t.description || ''} ${t.typeLabel}`.toLowerCase();
@@ -1006,60 +1071,72 @@ function renderTasksView(container, scope = 'all') {
     return true;
   });
 
-  const counts = {
-    todo: scopedTasks.filter(t => !t.completed && t.urgency !== 'its_over').length,
-    aps: scopedTasks.filter(t => !t.completed && t.urgency !== 'its_over' && t.type === 'quiz').length,
-    assignments: scopedTasks.filter(t => !t.completed && t.urgency !== 'its_over' && ['assign', 'workshop', 'custom'].includes(t.type)).length,
-    overdue: scopedTasks.filter(t => !t.completed && t.urgency === 'overdue').length,
-    urgent: scopedTasks.filter(t => !t.completed && ['overdue', 'urgent_24h', 'urgent_48h'].includes(t.urgency)).length,
-    week: scopedTasks.filter(t => !t.completed && ['urgent_24h', 'urgent_48h', 'this_week'].includes(t.urgency)).length,
-    nodate: scopedTasks.filter(t => !t.completed && t.urgency === 'no_date').length,
-    its_over: scopedTasks.filter(t => !t.completed && t.urgency === 'its_over').length,
-    completed: scopedTasks.filter(t => t.completed).length,
-    pending: scopedTasks.filter(t => !t.completed && t.urgency !== 'its_over').length
-  };
+  const kanbanScopeTasks = visibleTasks.filter(t => {
+    if (sub === 'aps') return t.type === 'quiz';
+    if (sub === 'assignments') return ['assign', 'workshop', 'custom'].includes(t.type);
+    return true;
+  });
 
   container.innerHTML = `
+    <div class="subtab-bar" role="tablist" aria-label="Categorias de atividades">
+      <button type="button" role="tab" aria-selected="${sub === 'all'}" class="subtab-btn ${sub === 'all' ? 'active' : ''}" onclick="setTasksSubTab('all')">
+        Todas <span class="subtab-count">${subCounts.all}</span>
+      </button>
+      <button type="button" role="tab" aria-selected="${sub === 'aps'}" class="subtab-btn ${sub === 'aps' ? 'active' : ''}" onclick="setTasksSubTab('aps')">
+        APs / Questionários <span class="subtab-count">${subCounts.aps}</span>
+      </button>
+      <button type="button" role="tab" aria-selected="${sub === 'assignments'}" class="subtab-btn ${sub === 'assignments' ? 'active' : ''}" onclick="setTasksSubTab('assignments')">
+        Trabalhos e Entregas <span class="subtab-count">${subCounts.assignments}</span>
+      </button>
+      <button type="button" role="tab" aria-selected="${sub === 'completed'}" class="subtab-btn ${sub === 'completed' ? 'active' : ''}" onclick="setTasksSubTab('completed')">
+        Concluídas <span class="subtab-count">${subCounts.completed}</span>
+      </button>
+      <button type="button" role="tab" aria-selected="${sub === 'its_over'}" class="subtab-btn ${sub === 'its_over' ? 'active' : ''}" onclick="setTasksSubTab('its_over')">
+        It's Over <span class="subtab-count">${subCounts.its_over}</span>
+      </button>
+    </div>
+
+    ${
+      sub === 'its_over'
+        ? `
+      <div class="setup-banner" style="margin-bottom:16px;">
+        <div class="setup-banner-info">
+          <span class="setup-banner-icon">${svgIcon('alert', 16)}</span>
+          <div>
+            <h3>Prazos encerrados</h3>
+            <p>Atividades vencidas que não aceitam mais envio no Moodle. Ficam separadas das pendentes.</p>
+          </div>
+        </div>
+      </div>
+    `
+        : ''
+    }
+
     <div class="card-panel">
       <div class="panel-header">
-        <div class="filter-bar" style="margin-bottom:0;">
-          <button type="button" class="filter-pill ${activeBucket === 'todo' ? 'active' : ''}" onclick="updateTaskFilter('bucket','todo')">
-            A fazer (${counts.todo})
-          </button>
-          ${
-            scope === 'all'
-              ? `
-            <button type="button" class="filter-pill ${activeBucket === 'aps' ? 'active' : ''}" onclick="updateTaskFilter('bucket','aps')">
-              APs (${counts.aps})
+        ${
+          isPendingTab
+            ? `
+          <div class="filter-bar" style="margin-bottom:0;">
+            <button type="button" class="filter-pill ${urg === 'all' ? 'active' : ''}" onclick="setTasksUrgency('all')">
+              Todos os prazos (${urgCounts.all})
             </button>
-            <button type="button" class="filter-pill ${activeBucket === 'assignments' ? 'active' : ''}" onclick="updateTaskFilter('bucket','assignments')">
-              Trabalhos (${counts.assignments})
+            <button type="button" class="filter-pill ${urg === 'overdue' ? 'active' : ''}" onclick="setTasksUrgency('overdue')">
+              Atrasadas (${urgCounts.overdue})
             </button>
-          `
-              : ''
-          }
-          <button type="button" class="filter-pill ${activeBucket === 'overdue' ? 'active' : ''}" onclick="updateTaskFilter('bucket','overdue')">
-            Atrasadas (${counts.overdue})
-          </button>
-          <button type="button" class="filter-pill ${activeBucket === 'urgent' ? 'active' : ''}" onclick="updateTaskFilter('bucket','urgent')">
-            Urgentes (${counts.urgent})
-          </button>
-          <button type="button" class="filter-pill ${activeBucket === 'week' ? 'active' : ''}" onclick="updateTaskFilter('bucket','week')">
-            Esta semana (${counts.week})
-          </button>
-          <button type="button" class="filter-pill ${activeBucket === 'nodate' ? 'active' : ''}" onclick="updateTaskFilter('bucket','nodate')">
-            Sem prazo (${counts.nodate})
-          </button>
-          <button type="button" class="filter-pill ${activeBucket === 'completed' ? 'active' : ''}" onclick="updateTaskFilter('bucket','completed')">
-            Concluídas (${counts.completed})
-          </button>
-          <button type="button" class="filter-pill ${activeBucket === 'its_over' ? 'active' : ''}" onclick="updateTaskFilter('bucket','its_over')">
-            It's Over (${counts.its_over})
-          </button>
-          <button type="button" class="filter-pill ${activeBucket === 'pending' ? 'active' : ''}" onclick="updateTaskFilter('bucket','pending')">
-            Todas faltando (${counts.pending})
-          </button>
-        </div>
+            <button type="button" class="filter-pill ${urg === 'urgent' ? 'active' : ''}" onclick="setTasksUrgency('urgent')">
+              Urgentes &lt;48h (${urgCounts.urgent})
+            </button>
+            <button type="button" class="filter-pill ${urg === 'week' ? 'active' : ''}" onclick="setTasksUrgency('week')">
+              Esta semana (${urgCounts.week})
+            </button>
+            <button type="button" class="filter-pill ${urg === 'nodate' ? 'active' : ''}" onclick="setTasksUrgency('nodate')">
+              Sem prazo (${urgCounts.nodate})
+            </button>
+          </div>
+        `
+            : `<div class="panel-subtitle">${filtered.length} atividade(s)</div>`
+        }
 
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
           <label for="filter-task-course" class="sr-only">Filtrar por matéria</label>
@@ -1074,27 +1151,17 @@ function renderTasksView(container, scope = 'all') {
           </select>
 
           ${
-            scope === 'all'
+            isPendingTab
               ? `
-            <label for="filter-task-type" class="sr-only">Filtrar por tipo</label>
-            <select id="filter-task-type" class="select-control" onchange="updateTaskFilter('type', this.value)">
-              <option value="all">Todos os tipos</option>
-              <option value="assign" ${f.type === 'assign' ? 'selected' : ''}>Tarefas e entregas</option>
-              <option value="quiz" ${f.type === 'quiz' ? 'selected' : ''}>Questionários e provas</option>
-              <option value="resource" ${f.type === 'resource' ? 'selected' : ''}>Leituras e PDFs</option>
-              <option value="forum" ${f.type === 'forum' ? 'selected' : ''}>Fóruns</option>
-              <option value="custom" ${f.type === 'custom' ? 'selected' : ''}>Metas pessoais</option>
-            </select>
+            <button type="button" class="btn btn-sm ${f.layout === 'list' ? 'btn-primary' : ''}" onclick="updateTaskFilter('layout', 'list')">
+              Lista
+            </button>
+            <button type="button" class="btn btn-sm ${f.layout === 'kanban' ? 'btn-primary' : ''}" onclick="updateTaskFilter('layout', 'kanban')">
+              Kanban
+            </button>
           `
               : ''
           }
-
-          <button type="button" class="btn btn-sm ${f.layout === 'list' ? 'btn-primary' : ''}" onclick="updateTaskFilter('layout', 'list')">
-            Lista
-          </button>
-          <button type="button" class="btn btn-sm ${f.layout === 'kanban' ? 'btn-primary' : ''}" onclick="updateTaskFilter('layout', 'kanban')">
-            Kanban
-          </button>
         </div>
       </div>
 
@@ -1102,12 +1169,12 @@ function renderTasksView(container, scope = 'all') {
         filtered.length === 0
           ? `
         <div class="empty-state">
-          <h3>Nenhuma atividade neste filtro</h3>
+          <h3>Nenhuma atividade nesta aba</h3>
           <p>Troque o filtro acima ou adicione uma tarefa manual.</p>
         </div>
       `
-          : f.layout === 'kanban'
-          ? renderKanbanHtml(scopedTasks, f, q)
+          : isPendingTab && f.layout === 'kanban'
+          ? renderKanbanHtml(kanbanScopeTasks, f, q)
           : `<div class="task-list">${filtered.map(t => renderTaskCardHtml(t)).join('')}</div>`
       }
     </div>
@@ -1214,9 +1281,15 @@ function renderItsOverView(container) {
   `;
 }
 
-/* ------------------------- 3. Boletim View ------------------------- */
+/* ------------------------- 3. Unified Matérias View (Disciplinas + Boletim) ------------------------- */
 
-function renderBoletimView(container) {
+function setCoursesSubTab(tab) {
+  state.coursesSubTab = tab;
+  renderCurrentView();
+}
+window.setCoursesSubTab = setCoursesSubTab;
+
+function buildBoletimHtml() {
   const dash = state.dashboard;
   const q = state.searchQuery.trim().toLowerCase();
   const activeCourses = (dash.courses || []).filter(c => !c.hidden);
@@ -1247,7 +1320,7 @@ function renderBoletimView(container) {
     return true;
   });
 
-  container.innerHTML = `
+  return `
     <div class="kpi-grid cols-3">
       <div class="kpi-card kpi-card-static">
         <span class="kpi-label">Média geral oficial</span>
@@ -1367,18 +1440,40 @@ function renderBoletimView(container) {
   `;
 }
 
+function renderBoletimView(container) {
+  container.innerHTML = buildBoletimHtml();
+}
+
 function setBoletimFilter(val) {
   state.boletimFilter = val;
   renderCurrentView();
 }
 window.setBoletimFilter = setBoletimFilter;
 
-/* ------------------------- 4. Courses & Content Explorer View ------------------------- */
-
 function renderCoursesView(container) {
   const dash = state.dashboard;
+  const sub = state.coursesSubTab || 'list';
   const cf = state.courseFilter;
   const q = state.searchQuery.trim().toLowerCase();
+
+  const activeCount = (dash.courses || []).filter(c => !c.hidden).length;
+  const gradedCount = (dash.courses || []).filter(c => !c.hidden && getCourseGradeDisplay(c).hasAny).length;
+
+  const subtabHtml = `
+    <div class="subtab-bar" role="tablist" aria-label="Visualização de matérias">
+      <button type="button" role="tab" aria-selected="${sub === 'list'}" class="subtab-btn ${sub === 'list' ? 'active' : ''}" onclick="setCoursesSubTab('list')">
+        Disciplinas <span class="subtab-count">${activeCount}</span>
+      </button>
+      <button type="button" role="tab" aria-selected="${sub === 'boletim'}" class="subtab-btn ${sub === 'boletim' ? 'active' : ''}" onclick="setCoursesSubTab('boletim')">
+        Boletim <span class="subtab-count">${gradedCount}</span>
+      </button>
+    </div>
+  `;
+
+  if (sub === 'boletim') {
+    container.innerHTML = subtabHtml + buildBoletimHtml();
+    return;
+  }
 
   const courses = (dash.courses || []).filter(c => {
     if (cf === 'active' && c.hidden) return false;
@@ -1389,9 +1484,10 @@ function renderCoursesView(container) {
   });
 
   container.innerHTML = `
+    ${subtabHtml}
     <div class="filter-bar">
       <button type="button" class="filter-pill ${cf === 'active' ? 'active' : ''}" onclick="setCourseFilter('active')">
-        Ativas (${dash.courses.filter(c => !c.hidden).length})
+        Ativas (${activeCount})
       </button>
       <button type="button" class="filter-pill ${cf === 'favorites' ? 'active' : ''}" onclick="setCourseFilter('favorites')">
         Favoritas (${dash.courses.filter(c => c.isfavourite).length})
@@ -2040,43 +2136,43 @@ async function openForumDiscussionsModal(title, forumId) {
 }
 window.openForumDiscussionsModal = openForumDiscussionsModal;
 
-/* ------------------------- 5. Calendar View ------------------------- */
+/* ------------------------- 5. Agenda & Compact Mini-Calendar View ------------------------- */
 
-function buildCalendarEvents(tasks) {
+function toDateKey(unixSec) {
+  const d = new Date(Number(unixSec) * 1000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function buildAgendaEvents(tasks) {
   const nowSec = Math.floor(Date.now() / 1000);
   const events = [];
 
   for (const t of tasks || []) {
-    if (t.openDate && Number(t.openDate) > 0) {
-      const ts = Number(t.openDate);
-      const isPast = ts < nowSec;
+    if (state.calendarHideDone && t.completed) continue;
+
+    if (t.dueDate && Number(t.dueDate) > 0) {
+      const ts = Number(t.dueDate);
+      const isOverdue = !t.completed && ts < nowSec;
       events.push({
-        id: `${t.key}-start`,
-        kind: 'start',
-        isPast,
+        id: `${t.key}-due`,
+        kind: 'due',
+        isOverdue,
+        isPast: ts < nowSec,
         timestamp: ts,
-        colorClass: isPast ? 'cal-dot-past' : 'cal-dot-start',
-        badgeText: isPast
-          ? `Iniciou em ${formatDateTime(ts)}`
-          : `Inicia em ${formatDateTime(ts)}`,
-        cellPrefix: isPast ? 'Iniciou' : 'Abre',
+        dateKey: toDateKey(ts),
         task: t
       });
     }
 
-    if (t.dueDate && Number(t.dueDate) > 0) {
-      const ts = Number(t.dueDate);
-      const isPast = ts < nowSec;
+    if (state.calendarShowOpens && t.openDate && Number(t.openDate) > 0) {
+      const ts = Number(t.openDate);
       events.push({
-        id: `${t.key}-due`,
-        kind: 'due',
-        isPast,
+        id: `${t.key}-open`,
+        kind: 'open',
+        isOverdue: false,
+        isPast: ts < nowSec,
         timestamp: ts,
-        colorClass: isPast ? 'cal-dot-past' : 'cal-dot-due',
-        badgeText: isPast
-          ? `Encerrou em ${formatDateTime(ts)}`
-          : `Prazo em ${formatDateTime(ts)}`,
-        cellPrefix: isPast ? 'Fim' : 'Prazo',
+        dateKey: toDateKey(ts),
         task: t
       });
     }
@@ -2094,7 +2190,13 @@ function formatTimeOnly(unixSec) {
   });
 }
 
-function formatCalendarCountdown(unixSec, kind, isPast) {
+function formatShortDay(unixSec) {
+  if (!unixSec) return '';
+  const d = new Date(Number(unixSec) * 1000);
+  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+}
+
+function formatAgendaCountdown(unixSec, kind, isPast) {
   const nowSec = Math.floor(Date.now() / 1000);
   const diff = Number(unixSec) - nowSec;
   const abs = Math.abs(diff);
@@ -2104,36 +2206,52 @@ function formatCalendarCountdown(unixSec, kind, isPast) {
 
   const span = days >= 1 ? `${days}d ${hours}h` : hours >= 1 ? `${hours}h ${mins}min` : `${mins} min`;
 
-  if (isPast) {
-    return kind === 'start' ? `Iniciou há ${span}` : `Encerrou há ${span}`;
-  }
-  return kind === 'start' ? `Inicia em ${span}` : `Restam ${span}`;
+  if (kind === 'open') return isPast ? `abriu há ${span}` : `abre em ${span}`;
+  return isPast ? `venceu há ${span}` : `faltam ${span}`;
 }
 
-function renderCalendarEventCardHtml(ev) {
+function renderAgendaRowHtml(ev, todayKey, tomorrowKey) {
   const t = ev.task;
-  const badgeClass = ev.isPast ? 'urgency-its_over' : ev.kind === 'start' ? 'urgency-completed' : 'urgency-overdue';
-  const borderLeftColor = ev.isPast ? 'var(--border-strong)' : ev.kind === 'start' ? 'var(--accent-ok)' : 'var(--accent-danger)';
-  const countdownText = formatCalendarCountdown(ev.timestamp, ev.kind, ev.isPast);
-  const startFormatted = t.openDate ? formatDateTime(t.openDate) : 'Não informado';
-  const dueFormatted = t.dueDate ? formatDateTime(t.dueDate) : 'Sem prazo';
+  const dayLabel =
+    ev.dateKey === todayKey
+      ? 'Hoje'
+      : ev.dateKey === tomorrowKey
+      ? 'Amanhã'
+      : formatShortDay(ev.timestamp);
+
+  const tagLabel = t.completed
+    ? 'Concluída'
+    : ev.kind === 'open'
+    ? 'Abertura'
+    : ev.isOverdue
+    ? 'Atrasada'
+    : 'Prazo';
+
+  const rowClasses = [
+    'agenda-row',
+    t.completed ? 'is-done' : '',
+    ev.kind === 'open' ? 'is-open' : '',
+    ev.isOverdue ? 'is-overdue' : ''
+  ].filter(Boolean).join(' ');
 
   return `
-    <div class="task-card ${ev.isPast ? 'completed' : ''}" style="border-left-color:${borderLeftColor};">
-      <div class="task-body">
-        <div class="task-meta-top">
-          <span class="urgency-badge ${badgeClass}">${escapeHtml(ev.badgeText)}</span>
-          <button type="button" class="course-chip" onclick="openCourse(${t.courseId})">${escapeHtml(t.courseShortname || t.courseAlias)}</button>
-        </div>
-        <div class="task-title">${escapeHtml(t.title)}</div>
-        <div class="task-footer-meta" style="margin-top:4px;">
-          <span><strong>${escapeHtml(countdownText)}</strong></span>
-          <span>Início: <strong>${escapeHtml(startFormatted)}</strong></span>
-          <span>Término: <strong>${escapeHtml(dueFormatted)}</strong></span>
-          ${t.completed ? `<span style="color:var(--accent-ok);">Concluída</span>` : ''}
-        </div>
+    <div class="${rowClasses}">
+      <div class="agenda-date-col">
+        <span class="agenda-date-day">${escapeHtml(dayLabel)}</span>
+        <span class="agenda-date-time">${escapeHtml(formatTimeOnly(ev.timestamp))}</span>
+        <span class="agenda-date-tag">${escapeHtml(tagLabel)}</span>
       </div>
-      <div class="task-actions">
+      <div class="agenda-body">
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="course-chip" onclick="openCourse(${t.courseId})">
+            ${escapeHtml(t.courseShortname || t.courseAlias)}
+          </button>
+          <span style="font-size:0.74rem; color:var(--text-muted);">${escapeHtml(t.typeLabel)}</span>
+        </div>
+        <div class="agenda-title">${escapeHtml(t.title)}</div>
+        <div class="agenda-meta">${escapeHtml(formatAgendaCountdown(ev.timestamp, ev.kind, ev.isPast))}</div>
+      </div>
+      <div class="agenda-row-action">
         ${
           t.url
             ? `<a href="${escapeHtml(t.url)}" target="_blank" rel="noopener" class="btn btn-sm">Moodle ${svgIcon('external', 12)}</a>`
@@ -2150,36 +2268,103 @@ function renderCalendarView(container) {
   const year = calDate.getFullYear();
   const month = calDate.getMonth();
   const q = state.searchQuery.trim().toLowerCase();
-
-  const monthName = calDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-  const firstDayOfWeek = new Date(year, month, 1).getDay();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const activeCourses = (dash.courses || []).filter(c => !c.hidden);
 
   const filteredTasks = (dash.tasks || []).filter(t => {
     if (t.hidden) return false;
-    if (!q) return true;
-    return `${t.title} ${t.courseAlias}`.toLowerCase().includes(q);
+    if (state.calendarCourseId !== 'all' && Number(t.courseId) !== Number(state.calendarCourseId)) return false;
+    if (q && !`${t.title} ${t.courseAlias}`.toLowerCase().includes(q)) return false;
+    return true;
   });
 
-  const allEvents = buildCalendarEvents(filteredTasks);
+  const allEvents = buildAgendaEvents(filteredTasks);
   const eventsByDateKey = new Map();
-
   for (const ev of allEvents) {
-    const d = new Date(ev.timestamp * 1000);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    if (!eventsByDateKey.has(key)) eventsByDateKey.set(key, []);
-    eventsByDateKey.get(key).push(ev);
+    if (!eventsByDateKey.has(ev.dateKey)) eventsByDateKey.set(ev.dateKey, []);
+    eventsByDateKey.get(ev.dateKey).push(ev);
   }
 
-  const todayNow = new Date();
-  const todayKey = `${todayNow.getFullYear()}-${String(todayNow.getMonth() + 1).padStart(2, '0')}-${String(todayNow.getDate()).padStart(2, '0')}`;
-  const selectedKey = state.selectedCalendarDay || todayKey;
-  const selectedDayEvents = eventsByDateKey.get(selectedKey) || [];
-  const upcomingEvents = allEvents.filter(ev => !ev.isPast).slice(0, 6);
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const tomorrowStart = new Date(todayStart.getTime() + 86400000);
+  const weekEnd = new Date(todayStart.getTime() + 7 * 86400000);
 
+  const todayKey = `${todayStart.getFullYear()}-${String(todayStart.getMonth() + 1).padStart(2, '0')}-${String(todayStart.getDate()).padStart(2, '0')}`;
+  const tomorrowKey = `${tomorrowStart.getFullYear()}-${String(tomorrowStart.getMonth() + 1).padStart(2, '0')}-${String(tomorrowStart.getDate()).padStart(2, '0')}`;
+  const weekEndKey = `${weekEnd.getFullYear()}-${String(weekEnd.getMonth() + 1).padStart(2, '0')}-${String(weekEnd.getDate()).padStart(2, '0')}`;
+
+  const selectedKey = state.selectedCalendarDay;
+  let agendaContentHtml = '';
+  let agendaTitle = 'Agenda de prazos';
+
+  if (selectedKey) {
+    const formattedSel = selectedKey.split('-').reverse().join('/');
+    agendaTitle = `Dia ${formattedSel}`;
+    const dayEvents = eventsByDateKey.get(selectedKey) || [];
+    agendaContentHtml =
+      dayEvents.length === 0
+        ? `<div class="empty-state"><h3>Nenhum evento em ${escapeHtml(formattedSel)}</h3><p>Clique no dia selecionado novamente ou limpe o filtro para ver toda a agenda.</p></div>`
+        : `<div class="agenda-group-list">${dayEvents.map(ev => renderAgendaRowHtml(ev, todayKey, tomorrowKey)).join('')}</div>`;
+  } else {
+    const groups = {
+      overdue: { label: 'Atrasadas', isOverdue: true, items: [] },
+      today: { label: 'Hoje', items: [] },
+      tomorrow: { label: 'Amanhã', items: [] },
+      week: { label: 'Esta semana', items: [] },
+      upcoming: { label: 'Próximas', items: [] },
+      pastDone: { label: 'Concluídas / Encerradas', items: [] }
+    };
+
+    for (const ev of allEvents) {
+      if (ev.task.completed) {
+        groups.pastDone.items.push(ev);
+      } else if (ev.isOverdue) {
+        groups.overdue.items.push(ev);
+      } else if (ev.kind === 'open' && ev.isPast) {
+        continue;
+      } else if (ev.dateKey === todayKey) {
+        groups.today.items.push(ev);
+      } else if (ev.dateKey === tomorrowKey) {
+        groups.tomorrow.items.push(ev);
+      } else if (ev.dateKey > tomorrowKey && ev.dateKey <= weekEndKey) {
+        groups.week.items.push(ev);
+      } else if (ev.dateKey > weekEndKey) {
+        groups.upcoming.items.push(ev);
+      } else {
+        groups.pastDone.items.push(ev);
+      }
+    }
+
+    const activeGroups = Object.values(groups).filter(g => g.items.length > 0);
+    if (activeGroups.length === 0) {
+      agendaContentHtml = `<div class="empty-state"><h3>Nenhum prazo na agenda</h3><p>Tudo concluído ou nenhuma entrega encontrada para este filtro.</p></div>`;
+    } else {
+      agendaContentHtml = activeGroups
+        .map(
+          g => `
+        <section class="agenda-group">
+          <div class="agenda-group-header ${g.isOverdue ? 'is-overdue' : ''}">
+            <span>${escapeHtml(g.label)}</span>
+            <span class="subtab-count ${g.isOverdue ? 'danger' : ''}">${g.items.length}</span>
+          </div>
+          <div class="agenda-group-list">
+            ${g.items.map(ev => renderAgendaRowHtml(ev, todayKey, tomorrowKey)).join('')}
+          </div>
+        </section>
+      `
+        )
+        .join('');
+    }
+  }
+
+  // Mini-Calendar Grid (clean day numbers + tiny dots only)
+  const monthName = calDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const firstDayOfWeek = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
   const dayCells = [];
+
   for (let i = 0; i < firstDayOfWeek; i++) {
-    dayCells.push(`<div class="cal-day other-month" aria-hidden="true"></div>`);
+    dayCells.push(`<button type="button" class="mini-cal-day other-month" disabled aria-hidden="true"></button>`);
   }
   for (let day = 1; day <= daysInMonth; day++) {
     const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -2187,87 +2372,96 @@ function renderCalendarView(container) {
     const isToday = key === todayKey;
     const isSelected = key === selectedKey;
 
+    const dotTypes = [];
+    if (dayEvents.some(ev => ev.isOverdue)) dotTypes.push('overdue');
+    if (dayEvents.some(ev => ev.kind === 'due' && !ev.isOverdue && !ev.task.completed)) dotTypes.push('due');
+    if (dayEvents.some(ev => ev.kind === 'open')) dotTypes.push('open');
+    if (dayEvents.some(ev => ev.task.completed)) dotTypes.push('done');
+
+    const classes = [
+      'mini-cal-day',
+      dayEvents.length > 0 ? 'has-events' : '',
+      isToday ? 'today' : '',
+      isSelected ? 'selected' : ''
+    ].filter(Boolean).join(' ');
+
     dayCells.push(`
-      <button type="button" class="cal-day ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}" onclick="selectCalendarDay('${key}')" aria-label="Dia ${day}, ${dayEvents.length} evento(s)">
-        <div class="cal-day-top">
-          <span class="cal-day-num">${day}</span>
-          ${dayEvents.length > 0 ? `<span class="cal-day-count">${dayEvents.length}</span>` : ''}
-        </div>
-        ${dayEvents
-          .slice(0, 3)
-          .map(
-            ev => `
-          <span class="cal-dot-item ${ev.colorClass}" title="${escapeHtml(ev.badgeText)} - ${escapeHtml(ev.task.title)}">
-            ${escapeHtml(ev.cellPrefix)} ${formatTimeOnly(ev.timestamp)} ${escapeHtml(ev.task.title)}
-          </span>
-        `
-          )
-          .join('')}
-        ${dayEvents.length > 3 ? `<span style="font-family:var(--font-mono); font-size:0.62rem; color:var(--text-muted);">+${dayEvents.length - 3}</span>` : ''}
+      <button type="button" class="${classes}" onclick="selectCalendarDay('${key}')" aria-label="Dia ${day}, ${dayEvents.length} evento(s)" aria-pressed="${isSelected}">
+        <span>${day}</span>
+        <span class="mini-cal-dots" aria-hidden="true">
+          ${dotTypes.slice(0, 3).map(t => `<span class="mini-dot ${t}"></span>`).join('')}
+        </span>
       </button>
     `);
   }
 
   container.innerHTML = `
-    <div class="calendar-layout">
-      <div class="card-panel">
-        <div class="panel-header">
-          <div class="panel-title" style="text-transform:capitalize;">${escapeHtml(monthName)}</div>
-          <div style="display:flex; gap:6px;">
-            <button type="button" class="btn btn-sm" onclick="changeCalendarMonth(-1)">Anterior</button>
-            <button type="button" class="btn btn-sm btn-primary" onclick="changeCalendarMonth(0)">Hoje</button>
-            <button type="button" class="btn btn-sm" onclick="changeCalendarMonth(1)">Próximo</button>
+    <div class="agenda-layout">
+      <div class="card-panel" style="margin-bottom:0;">
+        <div class="agenda-toolbar">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <h2 class="panel-title">${escapeHtml(agendaTitle)}</h2>
+            ${
+              selectedKey
+                ? `<button type="button" class="btn btn-sm" onclick="clearCalendarDay()">Ver toda a agenda</button>`
+                : ''
+            }
+          </div>
+
+          <div class="agenda-controls">
+            <label for="cal-course-filter" class="sr-only">Filtrar calendário por matéria</label>
+            <select id="cal-course-filter" class="select-control" onchange="setCalendarCourseFilter(this.value)">
+              <option value="all">Todas as matérias</option>
+              ${activeCourses
+                .map(
+                  c =>
+                    `<option value="${c.id}" ${String(state.calendarCourseId) === String(c.id) ? 'selected' : ''}>${escapeHtml(c.alias)}</option>`
+                )
+                .join('')}
+            </select>
+
+            <button type="button" class="btn btn-sm ${state.calendarShowOpens ? 'btn-emerald' : ''}" onclick="toggleCalendarOpens()">
+              ${state.calendarShowOpens ? 'Ocultar aberturas' : 'Mostrar aberturas'}
+            </button>
+
+            <button type="button" class="btn btn-sm ${!state.calendarHideDone ? 'btn-primary' : ''}" onclick="toggleCalendarDone()">
+              ${state.calendarHideDone ? 'Mostrar concluídas' : 'Ocultar concluídas'}
+            </button>
           </div>
         </div>
 
-        <div class="cal-legend">
-          <span class="cal-legend-item"><span class="cal-swatch cal-swatch-start"></span> Abertura</span>
-          <span class="cal-legend-item"><span class="cal-swatch cal-swatch-due"></span> Prazo</span>
-          <span class="cal-legend-item"><span class="cal-swatch cal-swatch-past"></span> Encerrado</span>
+        ${agendaContentHtml}
+      </div>
+
+      <aside class="mini-cal-panel" aria-label="Mini-calendário mensal">
+        <div class="mini-cal-header">
+          <button type="button" class="btn btn-sm btn-icon" aria-label="Mês anterior" onclick="changeCalendarMonth(-1)">&lt;</button>
+          <span class="mini-cal-title">${escapeHtml(monthName)}</span>
+          <button type="button" class="btn btn-sm btn-icon" aria-label="Próximo mês" onclick="changeCalendarMonth(1)">&gt;</button>
         </div>
 
-        <div class="calendar-grid">
-          <div class="cal-day-header">Dom</div>
-          <div class="cal-day-header">Seg</div>
-          <div class="cal-day-header">Ter</div>
-          <div class="cal-day-header">Qua</div>
-          <div class="cal-day-header">Qui</div>
-          <div class="cal-day-header">Sex</div>
-          <div class="cal-day-header">Sáb</div>
+        <div class="mini-cal-grid">
+          <div class="mini-cal-dow">D</div>
+          <div class="mini-cal-dow">S</div>
+          <div class="mini-cal-dow">T</div>
+          <div class="mini-cal-dow">Q</div>
+          <div class="mini-cal-dow">Q</div>
+          <div class="mini-cal-dow">S</div>
+          <div class="mini-cal-dow">S</div>
           ${dayCells.join('')}
         </div>
-      </div>
 
-      <div>
-        <div class="card-panel">
-          <div class="panel-header">
-            <div>
-              <div class="panel-title tabular">Datas de ${escapeHtml(selectedKey.split('-').reverse().join('/'))}</div>
-              <div class="panel-subtitle">Eventos do dia selecionado</div>
-            </div>
-          </div>
-
-          ${
-            selectedDayEvents.length === 0
-              ? `<div class="empty-state" style="padding:20px;"><p>Nenhum evento neste dia.</p></div>`
-              : `<div class="task-list">${selectedDayEvents.map(ev => renderCalendarEventCardHtml(ev)).join('')}</div>`
-          }
+        <div style="display:flex; justify-content:center; margin-top:10px;">
+          <button type="button" class="btn btn-sm" onclick="changeCalendarMonth(0)">Ir para hoje</button>
         </div>
 
-        <div class="card-panel">
-          <div class="panel-header">
-            <div>
-              <div class="panel-title">Próximas datas</div>
-              <div class="panel-subtitle">Aberturas e términos futuros</div>
-            </div>
-          </div>
-          ${
-            upcomingEvents.length === 0
-              ? `<div class="empty-state" style="padding:16px;"><p>Nenhuma data futura cadastrada.</p></div>`
-              : `<div class="task-list">${upcomingEvents.map(ev => renderCalendarEventCardHtml(ev)).join('')}</div>`
-          }
+        <div class="mini-cal-legend">
+          <span class="mini-legend-item"><span class="mini-dot overdue"></span> Atrasada</span>
+          <span class="mini-legend-item"><span class="mini-dot due"></span> Prazo</span>
+          ${state.calendarShowOpens ? `<span class="mini-legend-item"><span class="mini-dot open"></span> Abertura</span>` : ''}
+          ${!state.calendarHideDone ? `<span class="mini-legend-item"><span class="mini-dot done"></span> Concluída</span>` : ''}
         </div>
-      </div>
+      </aside>
     </div>
   `;
 }
@@ -2275,6 +2469,7 @@ function renderCalendarView(container) {
 function changeCalendarMonth(delta) {
   if (delta === 0) {
     state.calendarDate = new Date();
+    state.selectedCalendarDay = null;
   } else {
     state.calendarDate = new Date(state.calendarDate.getFullYear(), state.calendarDate.getMonth() + delta, 1);
   }
@@ -2283,10 +2478,34 @@ function changeCalendarMonth(delta) {
 window.changeCalendarMonth = changeCalendarMonth;
 
 function selectCalendarDay(key) {
-  state.selectedCalendarDay = key;
+  state.selectedCalendarDay = state.selectedCalendarDay === key ? null : key;
   renderCurrentView();
 }
 window.selectCalendarDay = selectCalendarDay;
+
+function clearCalendarDay() {
+  state.selectedCalendarDay = null;
+  renderCurrentView();
+}
+window.clearCalendarDay = clearCalendarDay;
+
+function setCalendarCourseFilter(val) {
+  state.calendarCourseId = val;
+  renderCurrentView();
+}
+window.setCalendarCourseFilter = setCalendarCourseFilter;
+
+function toggleCalendarOpens() {
+  state.calendarShowOpens = !state.calendarShowOpens;
+  renderCurrentView();
+}
+window.toggleCalendarOpens = toggleCalendarOpens;
+
+function toggleCalendarDone() {
+  state.calendarHideDone = !state.calendarHideDone;
+  renderCurrentView();
+}
+window.toggleCalendarDone = toggleCalendarDone;
 
 /* ------------------------- 6. Notifications View ------------------------- */
 
@@ -3347,6 +3566,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderCurrentView();
   });
 
+  document.getElementById('btn-top-notifications')?.addEventListener('click', () => switchView('notifications'));
   document.getElementById('btn-sidebar-reveal-token')?.addEventListener('click', toggleRevealTokens);
   document.getElementById('btn-sidebar-export-auth')?.addEventListener('click', () => downloadAuthFile(null, 'json'));
   document.getElementById('btn-top-export-auth')?.addEventListener('click', () => downloadAuthFile(null, 'json'));
