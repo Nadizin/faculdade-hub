@@ -55,14 +55,14 @@
   <img src="public/screenshot-mobile.png" alt="Faculdade Hub Mobile" width="23%" />
 </p>
 
-O **Faculdade Hub** é uma dashboard acadêmica minimalista feita em Node.js puro (sem dependências externas), usando a API oficial do **Moodle Mobile App (`moodle_mobile_app`)** para reunir prazos, matérias, notas e materiais em uma interface **AMOLED Matrix Monochrome**.
+O **Faculdade Hub** é uma dashboard acadêmica minimalista feita em Node.js puro, sem dependências externas, que usa a API oficial do **Moodle Mobile App (`moodle_mobile_app`)** para reunir prazos, matérias, notas e materiais em uma interface **AMOLED Matrix Monochrome**.
 
-Principais funções:
-- **Configuração na tela inicial**: cole a URL do Moodle da instituição e seu `wstoken` (ou link `moodlemobile://token=...`) para salvar tudo localmente em `/app/data`.
+O que ele faz na prática:
+- **Configuração na tela inicial**: você cola a URL do Moodle da instituição e o seu `wstoken` (ou o link `moodlemobile://token=...`) e tudo fica salvo localmente em `/app/data`.
 - **Radar de prioridades e abas por tipo**: separa automaticamente `Todas`, `APs / Questionários` e `Atividades & Trabalhos`, com filtros para `A Fazer`, `Atrasadas`, `Urgentes <48h`, `Esta Semana`, `Sem Prazo Fixo`, `Concluídas`, `It's Over` (prazos encerrados) e `Todas Faltando`.
-- **Modo Foco nas matérias**: esconde rótulos secundários dentro das disciplinas e destaca pendências, provas, PDFs (com visualizador integrado), fóruns e boletim de notas.
+- **Modo Foco nas matérias**: esconde rótulos secundários dentro das disciplinas para destacar apenas pendências, provas, PDFs (com visualizador integrado), fóruns e boletim de notas.
 - **Calendário por cores**: marca datas de início em verde, prazos abertos em vermelho e datas encerradas em preto.
-- **Ocultar itens e exportar Auth**: permite ocultar atividades ou matérias com 1 clique e exportar arquivos `.json` ou `.env`.
+- **Ocultar itens e exportar Auth**: permite esconder atividades ou matérias com um clique e exportar as credenciais em `.json` ou `.env`.
 
 <p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
 
@@ -92,7 +92,7 @@ Principais funções:
    docker compose up -d --build
    ```
 
-Ou rodando direto com Node.js:
+Se preferir rodar direto com Node.js:
 ```bash
 npm start
 ```
@@ -101,9 +101,9 @@ npm start
 
 ## Uso
 
-Abra `http://localhost:3080` no navegador. Na primeira execução, informe a URL do Moodle e o seu `wstoken` na tela inicial (ou configure via variáveis `MOODLE_URL`, `MOODLE_TOKEN` e `MOODLE_PRIVATE_TOKEN` no `.env`).
+Depois de subir o projeto, abra `http://localhost:3080` no navegador. No primeiro acesso, informe a URL do Moodle e o seu `wstoken` na tela inicial (ou configure pelas variáveis `MOODLE_URL`, `MOODLE_TOKEN` e `MOODLE_PRIVATE_TOKEN` no `.env`).
 
-Para ZimaOS / CasaOS, o repositório já inclui o arquivo `zimaos-compose.yml` pronto para importação.
+Para quem usa ZimaOS ou CasaOS, o repositório já traz o arquivo `zimaos-compose.yml` pronto para importação.
 
 <p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
 
@@ -122,7 +122,7 @@ Para ZimaOS / CasaOS, o repositório já inclui o arquivo `zimaos-compose.yml` p
 
 ## Licença
 
-Distribuído sob a licença **MIT** (conforme especificado em `package.json`).
+Distribuído sob a licença **MIT**, conforme especificado em `package.json`.
 
 <p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
 
